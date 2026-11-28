@@ -18,7 +18,13 @@ Players listen to piano sequences, predict which sector a comet will appear in, 
 
 **Stack:** Unity 6 / C# · WebGL / Web Audio · Firebase REST APIs / Firestore Rules · Node.js tests · Python offline audio analysis.
 
-**Development:** Ethan Xia maintains the game and Firebase integration. Research requirements are developed with PI Shannon Heald and the study team. See [credits and asset attribution](CREDITS.md).
+## Contribution and outcomes
+
+**Ethan Xia — game development and research software.** Develops and maintains the Unity/C# game, browser audio integration, Firebase accounts and saves, and session/trial/tone instrumentation. Research requirements are developed with PI Shannon Heald and the study team. See [credits and asset attribution](CREDITS.md).
+
+- **Playable software:** a hosted WebGL game with verified accounts, interactive training, and saved progress; the newer 0.2.0 source is a separate preview.
+- **Tested data boundaries:** 31 local Auth/Firestore emulator tests passed on November 28, covering ownership, consent, validation, and retry behavior. See [test scope and browser evidence](docs/TESTING.md).
+- **Research tooling:** persistent instruction assignment and documented trial/tone records, with a [synthetic example and runnable analysis](docs/examples/README.md). Participant outcomes have not been established; an administrator exporter remains planned.
 
 ## See the game
 
