@@ -1,48 +1,95 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function owner(uid) {
-      return request.auth != null && request.auth.uid == uid &&
-        request.auth.token.email_verified == true &&
+    function verified() {
+      return request.auth != null && request.auth.token.email_verified == true &&
         request.auth.token.firebase.sign_in_provider == 'password';
     }
+    function owner(uid) { return verified() && request.auth.uid == uid; }
     function uuid(value) { return value is string && value.matches('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'); }
     function number(value, low, high) { return value is number && value >= low && value <= high; }
     function integer(value, low, high) { return value is int && value >= low && value <= high; }
     function text(value) { return value is string && value.size() <= 254 && !value.matches('.*[\\x00-\\x1f\\x7f].*'); }
+    function printedName(value) { return text(value) && value.matches('.*[^\\s].*'); }
+    function email(value) { return text(value) && value.matches('[^\\s@<>]+@[^\\s@<>.]+(\\.[^\\s@<>.]+)+'); }
+    function contact(value) {
+      return email(value) || (text(value) && value.matches('[+() .-]*([0-9][+() .-]*){7,15}'));
+    }
     function player(uid) { return get(/databases/$(database)/documents/players/$(uid)).data; }
     function receipt(uid, id) { return get(/databases/$(database)/documents/players/$(uid)/consents/$(id)).data; }
     function currentConsent(uid) {
       let p = player(uid);
-      return uuid(p.consentReceiptId) && receipt(uid, p.consentReceiptId).formVersion == '2026-10-25-v1';
+      return uuid(p.consentReceiptId) && receipt(uid, p.consentReceiptId).formVersion == '2026-11-13';
+    }
+    function phone(value) {
+      return text(value) && value.matches('[+() .-]*([0-9][+() .-]*){7,15}');
+    }
+    function date(value) {
+      let parts = value.split('-');
+      let month = int(parts[1]);
+      let day = int(parts[2]);
+      return value.matches('20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])') &&
+        day <= (month == 2 ? (int(parts[0]) % 4 == 0 ? 29 : 28) : (month in [4,6,9,11] ? 30 : 31));
+    }
+    function emptyParent(d) {
+      return d.childName == '' && d.guardianName == '' && d.guardianAssentName == '' &&
+        d.guardianSignature == '' && d.guardianAssentSignature == '' && d.assentDate == '';
     }
     function validConsent(d, id) {
-      return d.keys().hasOnly(['schemaVersion','requestId','formVersion','decision','adultAgreement','childAgreement','parentAgreement',
-          'participantName','childName','parentChildName','guardianName','participantFollowUp','guardianFollowUp','participantContact','guardianContact','savedAt']) &&
-        d.schemaVersion == 1 && d.requestId == id && uuid(id) && d.formVersion == '2026-10-25-v1' &&
-        d.savedAt == request.time && d.adultAgreement is bool && d.childAgreement is bool && d.parentAgreement is bool &&
-        text(d.participantName) && text(d.childName) && text(d.parentChildName) && text(d.guardianName) && text(d.participantContact) && text(d.guardianContact) &&
-        d.participantFollowUp in ['yes','no','notSpecified'] && d.guardianFollowUp in ['yes','no','notSpecified'] &&
-        (d.participantFollowUp == 'yes' || d.participantContact == '') && (d.guardianFollowUp == 'yes' || d.guardianContact == '') &&
-        ((d.decision == 'declined' && !d.adultAgreement && !d.childAgreement && !d.parentAgreement &&
-          d.participantName == '' && d.childName == '' && d.parentChildName == '' && d.guardianName == '' &&
-          d.participantContact == '' && d.guardianContact == '' && d.participantFollowUp == 'notSpecified' && d.guardianFollowUp == 'notSpecified') ||
+      return d.keys().hasOnly(['schemaVersion','requestId','formVersion','decision','adultAgreement','childAgreement','parentAgreement','futureStudies',
+          'participantName','childName','guardianName','guardianAssentName','guardianSignature','guardianAssentSignature','consentDate','assentDate',
+          'reminders','reminderPhone','followUp','followUpContact','savedAt']) &&
+        d.schemaVersion == 2 && d.requestId == id && uuid(id) && d.formVersion == '2026-11-13' &&
+        d.savedAt == request.time && d.adultAgreement is bool && d.childAgreement is bool && d.parentAgreement is bool && d.futureStudies is bool &&
+        text(d.participantName) && text(d.childName) && text(d.guardianName) && text(d.guardianAssentName) &&
+        text(d.guardianSignature) && text(d.guardianAssentSignature) && text(d.consentDate) && text(d.assentDate) &&
+        text(d.reminderPhone) && text(d.followUpContact) &&
+        ((d.decision == 'declined' && !d.adultAgreement && !d.childAgreement && !d.parentAgreement && !d.futureStudies &&
+          d.participantName == '' && emptyParent(d) && d.consentDate == '' &&
+          d.reminders == 'notSpecified' && d.reminderPhone == '' && d.followUp == 'notSpecified' && d.followUpContact == '') ||
         (d.decision == 'adultAgreed' && d.adultAgreement && !d.childAgreement && !d.parentAgreement &&
-          d.childName == '' && d.parentChildName == '' && d.guardianName == '' && d.guardianContact == '' && d.guardianFollowUp == 'notSpecified') ||
+          printedName(d.participantName) && emptyParent(d) && date(d.consentDate) &&
+          d.reminders in ['yes','no'] && (d.reminders == 'yes' ? phone(d.reminderPhone) : d.reminderPhone == '') &&
+          d.followUp == 'notSpecified' && d.followUpContact == '') ||
         (d.decision == 'childAndParentAgreed' && !d.adultAgreement && d.childAgreement && d.parentAgreement && d.participantName == '' &&
-          ((d.participantFollowUp == 'yes' && d.guardianFollowUp == 'yes') || (d.participantContact == '' && d.guardianContact == ''))));
+          printedName(d.childName) && printedName(d.guardianName) && printedName(d.guardianAssentName) &&
+          d.guardianSignature.lower() == d.guardianName.lower() && d.guardianAssentSignature.lower() == d.guardianAssentName.lower() &&
+          date(d.consentDate) && date(d.assentDate) && d.reminders == 'notSpecified' && d.reminderPhone == '' &&
+          d.followUp in ['yes','no','notSpecified'] && (d.followUp == 'yes' ? contact(d.followUpContact) : d.followUpContact == '')));
+    }
+    function username(d) {
+      return d.nickname is string && d.nickname.matches('[a-zA-Z][a-zA-Z0-9_]{2,19}') && d.usernameKey == d.nickname.lower();
     }
     function validProfile(d) {
-      return d.keys().hasOnly(['schemaVersion','nickname','consentReceiptId','tutorialVersion','tutorialCompletedAt','createdAt','updatedAt']) &&
-        d.schemaVersion == 1 && d.nickname is string && d.nickname.matches('[a-zA-Z0-9_]{3,32}') &&
+      return d.keys().hasOnly(['schemaVersion','nickname','usernameKey','consentReceiptId','tutorialVersion','tutorialCompletedAt','createdAt','updatedAt']) &&
+        d.schemaVersion == 2 && ((d.nickname == '' && d.usernameKey == '') || username(d)) &&
         (d.consentReceiptId == '' || uuid(d.consentReceiptId)) && d.tutorialVersion in [0,1] &&
         (d.tutorialCompletedAt == null || d.tutorialCompletedAt is timestamp) && d.createdAt is timestamp && d.updatedAt == request.time;
     }
+    function claimUsername(d) {
+      return resource.data.usernameKey == '' && username(d) &&
+        d.diff(resource.data).affectedKeys().hasOnly(['nickname','usernameKey','updatedAt']) &&
+        !exists(/databases/$(database)/documents/usernames/$(d.usernameKey)) &&
+        getAfter(/databases/$(database)/documents/usernames/$(d.usernameKey)).data.reserved == true;
+    }
     function validSession(d) {
-      return d.keys().hasOnly(['schemaVersion','gameVersion','mode','consentReceiptId','revision','score','highestLevel','elapsedSeconds','completed','createdAt','updatedAt','startedAtUnixMs','endedAtUnixMs','endReason']) &&
-        d.schemaVersion in [1,2] && (d.schemaVersion==1 ? !d.keys().hasAny(['startedAtUnixMs','endedAtUnixMs','endReason']) : validSessionTimes(d)) && d.gameVersion == '0.1.0' && d.mode in ['standard','custom'] && uuid(d.consentReceiptId) &&
+      return d.keys().hasOnly(['schemaVersion','gameVersion','mode','consentReceiptId','revision','score','highestLevel','elapsedSeconds','completed','createdAt','updatedAt','startedAtUnixMs','endedAtUnixMs','endReason','instructionGroup','instructionReminderInterval']) &&
+        (!d.keys().hasAny(['instructionGroup','instructionReminderInterval']) ||
+          (d.instructionGroup in ['intuitive','deliberate'] && d.instructionReminderInterval is int && d.instructionReminderInterval >= 1)) &&
+        d.schemaVersion in [1,2] && (d.schemaVersion==1 ? !d.keys().hasAny(['startedAtUnixMs','endedAtUnixMs','endReason']) : validSessionTimes(d)) && d.gameVersion in ['0.1.0','0.2.0'] && d.mode in ['standard','custom'] && uuid(d.consentReceiptId) &&
         integer(d.revision,0,100000) && integer(d.score,-1000000000,1000000000) && integer(d.highestLevel,0,3) &&
         integer(d.elapsedSeconds,0,86400) && d.completed is bool && d.createdAt is timestamp && d.updatedAt == request.time;
+    }
+    function validInstructions(d) {
+      return d.keys().hasOnly(['schemaVersion','group','assignedAt','introSeenAt']) && d.schemaVersion == 1 &&
+        d.group in ['intuitive','deliberate'] && d.assignedAt is timestamp &&
+        (d.introSeenAt == null || d.introSeenAt is timestamp);
+    }
+    function sessionInstructions(uid, d) {
+      let path = /databases/$(database)/documents/players/$(uid)/study/instructions;
+      // Keep sessions from the currently hosted build readable and writable.
+      return !d.keys().hasAny(['instructionGroup','instructionReminderInterval']) ||
+        (get(path).data.group == d.instructionGroup && get(path).data.introSeenAt is timestamp);
     }
     function unixMs(t) { return integer(t,1,4102444800000); }
     function validSessionTimes(d) {
@@ -55,7 +102,7 @@ service cloud.firestore {
       let p = player(uid);
       let s = get(/databases/$(database)/documents/players/$(uid)/sessions/$(sessionId)).data;
       let c = receipt(uid, p.consentReceiptId);
-      return p.tutorialVersion >= 1 && c.formVersion == '2026-10-25-v1' &&
+      return p.tutorialVersion >= 1 && c.formVersion == '2026-11-13' &&
         c.decision in ['adultAgreed','childAndParentAgreed'] && s.consentReceiptId == p.consentReceiptId &&
         s.createdAt + duration.value(24,'h') > request.time;
     }
@@ -85,7 +132,11 @@ service cloud.firestore {
     // and its notes in a single atomic commit. No per-note network requests.
     function validSettings(d) {
       return d.keys().hasOnly(['mode','controlLayout','notesPerSequence','consecutiveCorrectToAdvance','allowedOctaveShifts',
-        'noteDuration','pauseBetweenNotes','predictionWindow','cometSpawnDelay','pauseBetweenRounds','cometSpeed','shotInterval']) &&
+        'noteDuration','pauseBetweenNotes','predictionWindow','cometSpawnDelay','pauseBetweenRounds','cometSpeed','shotInterval',
+        'backupWeapon','fullChargeSeconds','beamLength']) &&
+        (!d.keys().hasAny(['backupWeapon','fullChargeSeconds','beamLength']) ||
+          (d.keys().hasAll(['backupWeapon','fullChargeSeconds','beamLength']) && d.backupWeapon=='chargingBeam-v1' &&
+            number(d.fullChargeSeconds,0.1,600) && number(d.beamLength,0.1,1000))) &&
         d.mode in ['standard','custom'] && d.controlLayout in ['left','right'] && integer(d.notesPerSequence,1,100) &&
         integer(d.consecutiveCorrectToAdvance,1,10000) && d.allowedOctaveShifts is list && d.allowedOctaveShifts.size()>0 &&
         d.allowedOctaveShifts.size()<=11 && d.allowedOctaveShifts.toSet().hasOnly([-5,-4,-3,-2,-1,0,1,2,3,4,5]) &&
@@ -101,7 +152,8 @@ service cloud.firestore {
     function validTrialV2(d,round) {
       return d.keys().hasOnly(['schemaVersion','roundIndex','correctQuadrant','level','state','startedAtUnixMs','octaveShift','settings',
         'firstDecision','secondDecision','cometSpawnedAtMs','resolvedAtMs','predictionStatus','resolution','interruptionReason',
-        'wasPaused','lostFocus','settingsChanged','audioLoudness','noteCount','savedAt']) &&
+        'wasPaused','lostFocus','settingsChanged','audioLoudness','noteCount','savedAt','secondGuessRevised']) &&
+        (!('secondGuessRevised' in d) || (d.secondGuessRevised is bool && (!d.secondGuessRevised || d.secondDecision!=null))) &&
         d.schemaVersion==2 && d.wasPaused is bool && d.lostFocus is bool && d.settingsChanged is bool &&
         d.savedAt==request.time && integer(d.noteCount,0,100) && d.noteCount<=d.settings.notesPerSequence &&
         ((d.state=='started' && integer(d.roundIndex,0,100000) && round==string(d.roundIndex) && integer(d.correctQuadrant,0,3) && integer(d.level,0,3) &&
@@ -133,26 +185,45 @@ service cloud.firestore {
         number(d.plannedPeakSones,0,1000000000) && number(d.plannedDurationSeconds,0,600) && number(d.elapsedSecondsAtResult,0,600) &&
         d.resultBeforePlannedEnd is bool && number(d.startedAtMs,0,t.resolvedAtMs) && t.state=='resolved' && t.savedAt==request.time;
     }
+    // Public name lookups reveal only availability, never the account behind a name.
+    match /usernames/{key} {
+      allow get: if verified();
+      allow create: if verified() && key.matches('[a-z][a-z0-9_]{2,19}') &&
+        request.resource.data.keys().hasOnly(['reserved']) && request.resource.data.reserved == true &&
+        player(request.auth.uid).usernameKey == '' &&
+        getAfter(/databases/$(database)/documents/players/$(request.auth.uid)).data.usernameKey == key;
+    }
     match /players/{uid} {
       allow read: if owner(uid);
       allow create: if owner(uid) && validProfile(request.resource.data) && request.resource.data.createdAt == request.time &&
+        request.resource.data.nickname == '' && request.resource.data.usernameKey == '' &&
         request.resource.data.consentReceiptId == '' && request.resource.data.tutorialVersion == 0 && request.resource.data.tutorialCompletedAt == null;
       allow update: if owner(uid) && validProfile(request.resource.data) &&
+        (claimUsername(request.resource.data) || (username(resource.data) &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['consentReceiptId','tutorialVersion','tutorialCompletedAt','updatedAt']) &&
         (request.resource.data.consentReceiptId == resource.data.consentReceiptId ||
           (!exists(/databases/$(database)/documents/players/$(uid)/consents/$(request.resource.data.consentReceiptId)) &&
           getAfter(/databases/$(database)/documents/players/$(uid)/consents/$(request.resource.data.consentReceiptId)).data.savedAt == request.time)) &&
         ((request.resource.data.tutorialVersion == resource.data.tutorialVersion && request.resource.data.tutorialCompletedAt == resource.data.tutorialCompletedAt) ||
-          (resource.data.tutorialVersion == 0 && request.resource.data.tutorialVersion == 1 && currentConsent(uid) && request.resource.data.tutorialCompletedAt == request.time));
+          (resource.data.tutorialVersion == 0 && request.resource.data.tutorialVersion == 1 && currentConsent(uid) && request.resource.data.tutorialCompletedAt == request.time))));
       match /consents/{id} {
         allow read: if owner(uid);
-        allow create: if owner(uid) && validConsent(request.resource.data,id) &&
+        allow create: if owner(uid) && username(player(uid)) && validConsent(request.resource.data,id) &&
           getAfter(/databases/$(database)/documents/players/$(uid)).data.consentReceiptId == id;
         // Receipt content is immutable. A successful retry reads the existing receipt.
       }
+      match /study/instructions {
+        allow read: if owner(uid);
+        allow create: if owner(uid) && currentConsent(uid) && validInstructions(request.resource.data) &&
+          request.resource.data.assignedAt == request.time && request.resource.data.introSeenAt == null;
+        allow update: if owner(uid) && validInstructions(request.resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['introSeenAt']) &&
+          resource.data.introSeenAt == null && request.resource.data.introSeenAt == request.time;
+        // No reassignment or deletion by clients; acknowledgment never rerolls the group.
+      }
       match /sessions/{sessionId} {
         allow read: if owner(uid);
-        allow create: if owner(uid) && uuid(sessionId) && validSession(request.resource.data) && currentConsent(uid) && player(uid).tutorialVersion >= 1 &&
+        allow create: if owner(uid) && uuid(sessionId) && validSession(request.resource.data) && sessionInstructions(uid,request.resource.data) && currentConsent(uid) && player(uid).tutorialVersion >= 1 &&
           request.resource.data.consentReceiptId == player(uid).consentReceiptId && request.resource.data.createdAt == request.time &&
           request.resource.data.revision == 0 && request.resource.data.score == 0 && request.resource.data.highestLevel == 0 &&
           request.resource.data.elapsedSeconds == 0 && !request.resource.data.completed &&

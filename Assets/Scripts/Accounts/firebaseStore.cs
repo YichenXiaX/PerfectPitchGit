@@ -78,7 +78,9 @@ public partial class cloudAccount
             case "profile": yield return firebaseProfile(done);break;
             case "progress": yield return firebaseProgress(done);break;
             case "consent": yield return firebaseConsent(jsonObject(json),done);break;
+            case "username": yield return firebaseUsername(jsonObject(json),done);break;
             case "tutorial": yield return firebaseTutorial(done);break;
+            case "instructions": yield return firebaseInstructions(method == "PUT", done);break;
             case "sessions": yield return firebaseStart(jsonObject(json),done);break;
             case "checkpoints": yield return firebaseCheckpoint(jsonObject(json),done);break;
             case "trials": yield return firebaseTrial(jsonObject(json),done);break;
@@ -89,14 +91,14 @@ public partial class cloudAccount
     {
         response result=null;yield return readDocument(playerPath,r=>result=r);
         if(result.status==404) {
-            var first=new JObject{{"schemaVersion",1},{"nickname","player_"+userId.Substring(0,Math.Min(12,userId.Length))},{"consentReceiptId",""},{"tutorialVersion",0},{"tutorialCompletedAt",null}};
+            var first=new JObject{{"schemaVersion",2},{"nickname",""},{"usernameKey",""},{"consentReceiptId",""},{"tutorialVersion",0},{"tutorialCompletedAt",null}};
             yield return commitDocuments(new JArray(documentWrite(playerPath,first,true,null,false,"createdAt","updatedAt")),r=>result=r);
             if(!result.ok && result.status!=409){done(result);yield break;}
             yield return readDocument(playerPath,r=>result=r);
         }
         if(!result.ok){done(result);yield break;}
         var p=documentFields(result);
-        var output=new JObject{{"nickname",p["nickname"]},{"tutorialVersion",p["tutorialVersion"]},{"consentReceiptId",p["consentReceiptId"]},{"consentStatus","notObtained"},{"consentVersion",""},{"researchCollectionEnabled",false}};
+        var output=new JObject{{"nickname",p["nickname"]},{"usernameKey",p["usernameKey"]},{"tutorialVersion",p["tutorialVersion"]},{"consentReceiptId",p["consentReceiptId"]},{"consentStatus","notObtained"},{"consentVersion",""},{"researchCollectionEnabled",false}};
         string receiptId=(string)p["consentReceiptId"];
         if(!string.IsNullOrEmpty(receiptId)) {
             yield return readDocument(playerPath+"/consents/"+receiptId,r=>result=r);
@@ -121,6 +123,67 @@ public partial class cloudAccount
         }while(page!="");
         done(new response{status=200,body=JsonUtility.ToJson(total)});
     }
+    public void chooseUsername(string value, Action<bool, string> done)
+    {
+        if (!signedIn || busy || usernameComplete) return;
+        string error = usernamePolicy.error(value);
+        if (error != "") { done(false, error); return; }
+        StartCoroutine(chooseUsernameRoutine(value.Trim(), done));
+    }
+
+    private IEnumerator chooseUsernameRoutine(string value, Action<bool, string> done)
+    {
+        busy = true;
+        setMessage("Reserving your username...");
+        response result = null;
+        yield return api("username", "PUT", new JObject { { "nickname", value } }.ToString(), r => result = r);
+        var confirmation = result.ok ? parse<profileRecord>(result.body) : null;
+        bool saved = confirmation != null && confirmation.usernameKey == usernamePolicy.key(value) &&
+            confirmation.nickname == value;
+        if (saved) profile = confirmation;
+
+        string error = saved ? "" : (string)jsonObject(result.body)["error"] == "username_taken" ?
+            "That username is taken. Try another one." :
+            result.status == 0 ? "Couldn't connect. Your username is kept; check your connection and retry." :
+            "Your username was not confirmed. Your entry is kept; please retry.";
+        busy = false;
+        setMessage(saved ? "Username saved." : error);
+        done(saved, error);
+        if (saved) enterPlay();
+    }
+
+    private IEnumerator firebaseUsername(JObject value, Action<response> done)
+    {
+        string name = ((string)value["nickname"] ?? "").Trim();
+        if (usernamePolicy.error(name) != "") { done(new response { status = 400 }); yield break; }
+        string key = usernamePolicy.key(name), path = "usernames/" + key;
+        response current = null, reservation = null;
+        yield return readDocument(playerPath, r => current = r);
+        if (!current.ok) { done(current); yield break; }
+        var player = documentFields(current);
+        // A lost acknowledgement can be retried without claiming a second name.
+        if ((string)player["usernameKey"] == key && (string)player["nickname"] == name)
+        { yield return firebaseProfile(done); yield break; }
+        if (!string.IsNullOrEmpty((string)player["usernameKey"])) { done(storeConflict()); yield break; }
+        yield return readDocument(path, r => reservation = r);
+        if (reservation.ok) { done(new response { status = 409, body = "{\"error\":\"username_taken\"}" }); yield break; }
+        if (reservation.status != 404) { done(reservation); yield break; }
+
+        // The reservation and profile are one atomic write. Rules require BOTH.
+        // The lookup record deliberately contains no email, name or player ID.
+        var writes = new JArray(documentWrite(path, new JObject { { "reserved", true } }, true),
+            documentWrite(playerPath, new JObject { { "nickname", name }, { "usernameKey", key } },
+                false, (string)jsonObject(current.body)["updateTime"], true, "updatedAt"));
+        yield return commitDocuments(writes, r => current = r);
+        if (current.ok) { yield return firebaseProfile(done); yield break; }
+        if (current.status == 403 || current.status == 409)
+        {
+            yield return readDocument(path, r => reservation = r);
+            if (reservation.ok) current = new response { status = 409, body = "{\"error\":\"username_taken\"}" };
+        }
+        done(current);
+    }
+
     private IEnumerator firebaseConsent(JObject value,Action<response> done)
     {
         response receipt=null,current=null;string id=(string)value["requestId"];
@@ -131,7 +194,7 @@ public partial class cloudAccount
             yield return firebaseProfile(done);yield break;
         }
         if(receipt.status!=404){done(receipt);yield break;}
-        value["schemaVersion"]=1;
+        value["schemaVersion"]=2;
         var writes=new JArray(documentWrite(playerPath+"/consents/"+id,value,true,null,false,"savedAt"),
             documentWrite(playerPath,new JObject{{"consentReceiptId",id}},false,(string)jsonObject(current.body)["updateTime"],true,"updatedAt"));
         yield return commitDocuments(writes,r=>current=r);
@@ -152,11 +215,16 @@ public partial class cloudAccount
     {
         string path=playerPath+"/sessions/"+(string)value["sessionId"];
         response result=null;yield return readDocument(path,r=>result=r);
-        if(result.ok){var s=documentFields(result);done((string)s["gameVersion"]==(string)value["gameVersion"] && (string)s["mode"]==(string)value["mode"] && (int)s["revision"]==0 && !(bool)s["completed"]?storeSuccess():storeConflict());yield break;}
+        if(result.ok){var s=documentFields(result);done((string)s["gameVersion"]==(string)value["gameVersion"] && (string)s["mode"]==(string)value["mode"] && sameValue(s["instructionGroup"],value["instructionGroup"]) && sameValue(s["instructionReminderInterval"],value["instructionReminderInterval"]) && (int)s["revision"]==0 && !(bool)s["completed"]?storeSuccess():storeConflict());yield break;}
         if(result.status!=404){done(result);yield break;}
         var session=new JObject{{"schemaVersion",2},{"gameVersion",value["gameVersion"]},{"mode",value["mode"]},{"consentReceiptId",profile.consentReceiptId},
             {"revision",0},{"score",0},{"highestLevel",0},{"elapsedSeconds",0},{"completed",false},
             {"startedAtUnixMs",null},{"endedAtUnixMs",null},{"endReason",null}};
+        if (value["instructionGroup"] != null)
+        {
+            session["instructionGroup"] = value["instructionGroup"];
+            session["instructionReminderInterval"] = value["instructionReminderInterval"];
+        }
         yield return commitDocuments(new JArray(documentWrite(path,session,true,null,false,"createdAt","updatedAt")),done);
     }
     private IEnumerator firebaseCheckpoint(JObject value,Action<response> done)

@@ -53,6 +53,14 @@ public partial class cloudAccount
     }
     private void restoreOutbox()
     {
+        // The authorized test-data reset leaves a new, empty player profile.
+        // Its old local queue belongs to deleted sessions and must not be replayed.
+        if (!usernameComplete && string.IsNullOrEmpty(profile.consentReceiptId))
+        {
+            PlayerPrefs.DeleteKey(outboxKey);
+            PlayerPrefs.Save();
+            return;
+        }
         if(activeSessionId!=null || hasPendingSave || !PlayerPrefs.HasKey(outboxKey))return;
         try {
             var saved=JsonConvert.DeserializeObject<saveOutbox>(PlayerPrefs.GetString(outboxKey));

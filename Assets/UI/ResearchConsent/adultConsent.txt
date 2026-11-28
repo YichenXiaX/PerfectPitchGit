@@ -1,60 +1,101 @@
-Consent Form for Research Participation
+INFORMED CONSENT FORM FOR PARTICIPATION IN A RESEARCH STUDY
 
-Study Number: IRB25-1851
+Title of Study: Incidental Learning of Perceptual Categories in a Gamified Environment Study Number: IRB25-1110
 
-Study Title: Implicit Learning of Perceptual Categories in a Gamified Environment
+Principal Investigator: Dr. Shannon Heald The University of Chicago The Attention, Perception, and Experience (APEX) Lab, Department of Psychology Contact: smbowdre@uchicago.edu
 
-Researchers: Shannon Heald, Jackson Collins, Elizabeth McCarthy, Samantha Flores, Sara Afzal
-
-### Purpose
+1. Purpose of the Study
 
 You are invited to take part in a research study investigating whether individuals can learn to recognize musical notes—absolute pitch—through incidental exposure during a video game. This research aims to deepen our understanding of how people learn without explicit instruction.
 
-### Procedures and Time Required
+2. What You Will Be Asked to Do
 
-- You will play a web-based video game where you control a spaceship that shoots targets, each associated with clusters of musical tones.
-- You may stop playing at any time.
-- At the conclusion, you will complete a short (~10 minute) tone-identification assessment.
-- You will answer a brief questionnaire including age, gender, and music experience.
-- No audio or video will be recorded at any point.
+If you choose to participate:
 
-### Risks
+●   You will play a web-based video game where you control a spaceship that shoots targets, each associated with a cluster of musical tones pulled from multiple Western musical note classes.
 
-There are minimal risks associated with this study, such as:
+●   Your play time will be capped at 30 minutes per day over the course of 5 consecutive days. On the fifth day, you will be asked to come, in-person, to play the 30 minutes of the game. Following this, you will be given a series of tasks and questionnaires.
 
-- Mild frustration or fatigue while playing.
-- Finding the repeated tones mildly annoying.
+●   No audio or video will be recorded at any point.
+
+3. Potential Risks
+
+There are minimal risks associated with this study:
+
+●    Mild frustration or fatigue while playing.
+
+●    Some participants may find repeated tones mildly annoying.
+
+●    Information such as email and, if you so choose, phone number attached to participant responses may be leaked in the event of a data breach.
 
 You are free to pause or stop participation at any time without penalty.
 
-### Benefits
+4. Potential Benefits
 
-Although you may not receive direct personal benefit, your participation may contribute to understanding how people learn through interactive, non-instructional tasks and to the development of future educational or cognitive training tools in music education.
+Although you may not receive any personal benefit, your participation may contribute to:
 
-### Confidentiality
+●    Understanding how people learn through interactive, non-instructional tasks.
 
-- You will be assigned a random participant ID. No identifying personal information will be linked to your responses.
-- Data will be stored securely on encrypted University of Chicago servers or approved platforms (e.g., Box).
-- After full anonymization, data may be shared in repositories such as the Open Science Framework (OSF) for scientific transparency.
-- If you withdraw, data collected up to that point may still be included in anonymized analyses.
-- Identifiable data will never be shared outside the research team.
+●    Future educational or cognitive training tools, particularly in music education.
 
-### Voluntary Participation and Right to Withdraw
+5. Confidentiality
 
-- Your participation is entirely voluntary.
-- You may decline to participate or stop the game or survey at any point, without explanation or consequence.
-- You may skip any questions you do not wish to answer.
+We will protect your privacy in the following ways:
 
-### Optional Follow-Up Survey
+●    You will be assigned a random participant ID number—your email and, if you so choose, your phone number, will be linked to your ID number and responses.
 
-Some participants may qualify for an optional 30-minute follow-up survey based on gameplay performance. You may choose whether you wish to be contacted.
+●    Data will be stored on encrypted University of Chicago servers, platforms like Box, and the servers used to host the game.
 
-### Contacts & Questions
+●    Once data is fully anonymized, data will be shared in data repository sites such as Open Science Framework (OSF). Only this anonymized data will also be made available to any colleagues wishing to check our analysis and methods.
 
-If you have questions about the study, contact Dr. Shannon Heald, Assistant Instructional Professor of Psychology, at smbowdre@uchicago.edu.
+●    If you decide to withdraw, data collected up until the point of withdrawal may still be included in analysis (anonymized, stored, and used in the same ways as complete trials mentioned above).
 
-If you have questions about your rights as a participant or feel you have been harmed, you may contact the University of Chicago Social & Behavioral Sciences IRB at (773) 702-2915 or sbs-irb@uchicago.edu.
+●    Identifiable data will never be shared outside the research team. Only anonymized data will be used in potential future research.
 
-### Consent
+6. Voluntary Participation
 
-By indicating your agreement below and continuing, you consent to participate in this research study under the conditions described above.
+Your participation is entirely voluntary. You may:
+
+●   Decline to participate at any time.
+
+●   Stop the game or exit the survey without explanation or consequence.
+
+●   Skip any questions you do not wish to answer.
+
+7. Reminder to Participate
+
+We would like to reach out to you during your participation in our study to remind you to play the game. You may choose whether or not you wish to be contacted in this way.
+
+Please select one:
+
+☐ Yes, I agree to be contacted about a reminder to participate each day
+
+☐ No, I do not wish to be contacted about a reminder to participate each day
+
+If yes, please provide a preferred phone number:
+
+Your contact info will be stored separately from your gameplay data and used only for reminders and scheduling purposes.
+
+8. Questions or Concerns
+
+If you have any questions or experience issues with the study, please contact:
+
+●   Dr. Shannon Heald — smbowdre@uchicago.edu
+
+●   UChicago Social & Behavioral Sciences IRB — sbs-irb@uchicago.edu | (773) 702-2915
+
+9. Your Consent
+
+By checking the box below and providing your name and date, you indicate that:
+
+●   You have read and understood the information above.
+
+●   You voluntarily agree to participate in the study.
+
+☐ I consent to participate in this research study.
+
+☐ I consent to be contacted about other studies in the future based off of my gameplay performance.
+
+Full Name: _________________________________________
+
+Date: _____________________

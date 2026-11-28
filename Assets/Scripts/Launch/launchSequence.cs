@@ -79,7 +79,7 @@ public class launchSequence : MonoBehaviour
     }
     private IEnumerator Start()
     {
-        // Let playerController.Start cache the original gameplay lane geometry first.
+        // Let the scene initialize before capturing the gameplay camera pose.
         yield return null;
         manager = gameManager.instance; view = Camera.main; settings = FindFirstObjectByType<settingsUi>();
         if (manager == null || manager.isPractice || view == null) { enabled = false; yield break; }
@@ -109,15 +109,16 @@ public class launchSequence : MonoBehaviour
         if (state == phase.playing || state == phase.ended) return;
         resize();
         bool paused = blocked;
-        transmission.paused = paused || state != phase.ready;
+        bool readingInstructions = studyInstructions.isShowing(manager);
+        transmission.paused = paused || readingInstructions || state != phase.ready;
         stars.presentationPaused = paused; engines.paused = paused;
         if (launchAudio.isPlaying && paused) { launchAudio.Pause(); audioPaused = true; }
         else if (audioPaused && !paused) { launchAudio.UnPause(); audioPaused = false; }
         blocker.SetActive(transitioning && !paused);
         if (state == phase.ready || state == phase.failed)
         {
-            welcomeGroup.alpha = paused ? 0 : 1;
-            startButton.interactable = !paused && cloudAccount.instance != null && !cloudAccount.instance.busy;
+            welcomeGroup.alpha = paused || readingInstructions ? 0 : 1;
+            startButton.interactable = !paused && !readingInstructions && cloudAccount.instance != null && !cloudAccount.instance.busy;
             if (state == phase.ready) pose(0);
             return;
         }

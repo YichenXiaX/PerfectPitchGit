@@ -79,9 +79,3 @@ public static class tutorialPolishChecks
         File.WriteAllLines(folder+"timing.csv",rows);
     }
 }
-
-public class tutorialHitObserver : MonoBehaviour
-{
-    public static int hits;
-    private void OnTriggerEnter2D(Collider2D other){if(other.GetComponent<bulletBehavior>()!=null)hits++;}
-}

@@ -56,7 +56,8 @@ public class gameOverUi : MonoBehaviour
     {
         gameOverPanel.SetActive(true);
 
-        if (finalLevelText) finalLevelText.text = $"Level {data.finalLevel + 1}";
+        // The session already stores the displayed level, starting at 1.
+        if (finalLevelText) finalLevelText.text = $"Level {data.finalLevel}";
         if (totalRoundsText) totalRoundsText.text = $"Rounds: {data.totalRounds}";
         if (predictedText) predictedText.text = $"Predicted: {data.totalPredictions}";
         if (destroyedText) destroyedText.text = $"Destroyed: {data.totalDestroys}";

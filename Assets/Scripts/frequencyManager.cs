@@ -198,11 +198,16 @@ public class frequencyManager : MonoBehaviour
     {
         if (entry.channels != clip.channels) return false;
 #if UNITY_WEBGL && !UNITY_EDITOR
-        // This is the BROWSER profile's decoded duration, including codec padding.
-        // Only sample-rate rounding is allowed; source/import hashes remain build checks.
-        double expectedDuration = entry.frames / (double)entry.sampleRate;
-        double actualDuration = clip.samples / (double)clip.frequency;
-        return Math.Abs(expectedDuration - actualDuration) <= 2.0 / Math.Min(entry.sampleRate, clip.frequency);
+        if (entry.frames <= 0 || entry.sampleRate <= 0 || clip.samples <= 0 || clip.frequency <= 0)
+            return false;
+
+        // Chrome and Firefox differ by up to three decoded frames at 44.1/48 kHz.
+        // Compare durations with integer cross-products so boundary rounding cannot
+        // reject a valid recording. Source/import hashes remain strict build checks.
+        long expectedFrames = (long)entry.frames * clip.frequency;
+        long actualFrames = (long)clip.samples * entry.sampleRate;
+        long tolerance = 3L * Math.Max(entry.sampleRate, clip.frequency);
+        return Math.Abs(expectedFrames - actualFrames) <= tolerance;
 #else
         return entry.frames == clip.samples && entry.sampleRate == clip.frequency;
 #endif

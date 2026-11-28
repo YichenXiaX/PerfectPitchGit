@@ -27,7 +27,9 @@ public class researchRecorder : MonoBehaviour
             allowedOctaveShifts=(int[])preset.octaveShifts.Clone(),noteDuration=preset.noteDuration,
             pauseBetweenNotes=preset.pauseBetweenNotes,predictionWindow=preset.predictionWindow,
             cometSpawnDelay=preset.cometSpawnDelay,pauseBetweenRounds=preset.pauseBetweenRounds,
-            cometSpeed=preset.cometSpeed,shotInterval=manager.playerController.shotInterval
+            cometSpeed=preset.cometSpeed,shotInterval=manager.playerController.shotInterval,
+            backupWeapon="chargingBeam-v1",fullChargeSeconds=manager.playerController.backupBeam.fullChargeSeconds,
+            beamLength=manager.playerController.backupBeam.beamLength
         };
     }
     public void beginTrial(int index,int quadrant)
@@ -70,6 +72,10 @@ public class researchRecorder : MonoBehaviour
     }
     public void secondGuess(int quadrant)
     {if(trial!=null && trial.secondDecision==null)trial.secondDecision=decision(quadrant);}
+    public void reviseSecondGuess()
+    {
+        if (trial != null && trial.secondDecision != null) trial.secondGuessRevised = true;
+    }
     public void spawned(){if(trial!=null && trial.cometSpawnedAtMs==null)trial.cometSpawnedAtMs=now();}
     public void finish(string resolution,string interruptionReason=null)
     {

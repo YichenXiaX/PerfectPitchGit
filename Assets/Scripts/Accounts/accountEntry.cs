@@ -8,9 +8,9 @@ using UnityEngine.EventSystems;
 // Only the signed-out entry screens. Dashboard and consent presentation stay separate.
 public class accountEntry : MonoBehaviour
 {
-    public enum entryState { login, createAccount, verifyEmail, forgotPassword, resetPassword }
+    public enum entryState { login, createAccount, verifyEmail, forgotPassword, resetPassword, chooseUsername }
     public entryState state { get; private set; }
-    public string heading => state==entryState.createAccount?"Create account":state==entryState.verifyEmail?"Verify email":state==entryState.forgotPassword?"Reset your password":state==entryState.resetPassword?"Choose a new password":"Log in";
+    public string heading => state==entryState.chooseUsername?"Choose your username":state==entryState.createAccount?"Create account":state==entryState.verifyEmail?"Verify email":state==entryState.forgotPassword?"Reset your password":state==entryState.resetPassword?"Choose a new password":"Log in";
     public class field
     {
         public TMP_InputField input;
@@ -19,6 +19,8 @@ public class accountEntry : MonoBehaviour
     }
     public field loginEmail,loginPassword,signupEmail,signupPassword,confirmPassword,confirmationLink,resetEmail,resetLink,newPassword,confirmNewPassword;
     public UnityEngine.UI.Button createButton,sendResetButton,resetButton,linkButton;
+    public field username;
+    public UnityEngine.UI.Button usernameButton;
     public TMP_Text verificationHelp;
     private TMP_Text resetTarget;
     private readonly Dictionary<entryState,RectTransform> pages=new Dictionary<entryState,RectTransform>();
@@ -89,6 +91,16 @@ public class accountEntry : MonoBehaviour
         confirmNewPassword=makeField(reset,"confirmNewPassword","Confirm new password",true);
         notice(reset,entryState.resetPassword);resetButton=button(reset,"savePassword","Save new password",submitNewPassword,true);
         button(reset,"cancelReset","Back to log in",showLogin);bindSubmit(newPassword,submitNewPassword);bindSubmit(confirmNewPassword,submitNewPassword);
+        var namePage = page(entryState.chooseUsername);
+        note(namePage, "intro", "Choose a unique name for your player account.");
+        note(namePage, "usernameRequirements", usernamePolicy.requirements, 15);
+        username = makeField(namePage, "username", "Username");
+        username.input.characterLimit = 20;
+        ((TMP_Text)username.input.placeholder).text = "Your player name";
+        notice(namePage, entryState.chooseUsername);
+        usernameButton = button(namePage, "saveUsername", "Continue", submitUsername, true);
+        button(namePage, "usernameLogout", "Log out", () => account.logOut());
+        bindSubmit(username, submitUsername);
         account.authenticationFinished+=completed;
         switchTo(entryState.login);refresh();
     }
@@ -159,6 +171,7 @@ public class accountEntry : MonoBehaviour
         if(next==entryState.createAccount)focus(signupEmail.input);
         if(next==entryState.forgotPassword)focus(resetEmail.input);
         if(next==entryState.resetPassword)focus(newPassword.input);
+        if(next==entryState.chooseUsername)focus(username.input);
         reflow();
     }
     public void showLogin()
@@ -216,6 +229,18 @@ public class accountEntry : MonoBehaviour
         bool matches=check(confirmNewPassword,newPassword.input.text!=confirmNewPassword.input.text?"Passwords do not match":string.IsNullOrEmpty(confirmNewPassword.input.text)?"Confirm your password":"");
         if(!valid || !matches){focusInvalid(newPassword,confirmNewPassword);return;}account.resetPassword(newPassword.input.text);
     }
+    public void submitUsername()
+    {
+        if (account.busy || state != entryState.chooseUsername) return;
+        startValidation();
+        if (!check(username, usernamePolicy.error(username.input.text))) { focusInvalid(username); return; }
+        account.chooseUsername(username.input.text, (saved, error) => {
+            if (this == null || saved) return;
+            if (error.Contains("taken")) { check(username, error); focusInvalid(username); }
+            else showNotice(error, true);
+        });
+    }
+
     private void completed(cloudAccount.authResult result)
     {
         if(!initialized)return;
@@ -236,9 +261,16 @@ public class accountEntry : MonoBehaviour
     {
         if(!initialized)return;
         bool signed=account.signedIn && !account.authenticating;
+        if (signed && !account.usernameComplete && state != entryState.chooseUsername && !account.busy)
+        {
+            username.input.SetTextWithoutNotify("");
+            switchTo(entryState.chooseUsername);
+        }
         if(wasSignedIn && !signed && !account.busy){clearPasswords();loginEmail.input.SetTextWithoutNotify("");pendingEmail="";switchTo(entryState.login);}
         wasSignedIn=signed;
         foreach(var selectable in root.GetComponentsInChildren<UnityEngine.UI.Selectable>(true))selectable.interactable=!account.busy;
+        usernameButton.interactable = !account.busy && usernamePolicy.error(username.input.text) == "";
+        usernameButton.GetComponentInChildren<TMP_Text>().text = account.busy && state == entryState.chooseUsername ? "Checking name..." : "Continue";
         int remaining=account.emailCooldown(pendingEmail);ui.resendButton.interactable=!account.busy && remaining==0 && accountAuthPolicy.validEmail(pendingEmail);
         ui.resendButton.GetComponentInChildren<TMP_Text>().text=remaining>0?"Resend in "+remaining+"s":"Resend email";
         int resetRemaining=account.emailCooldown(resetEmail.input.text);sendResetButton.interactable=!account.busy && resetRemaining==0;
@@ -271,6 +303,7 @@ public class accountEntry : MonoBehaviour
         else if(state==entryState.verifyEmail && selected==confirmationLink.input.gameObject)enterSubmit(submitLink);
         else if(state==entryState.forgotPassword)enterSubmit(selected==resetLink.input.gameObject?(Action)submitResetLink:sendReset);
         else if(state==entryState.resetPassword)enterSubmit(submitNewPassword);
+        else if(state==entryState.chooseUsername)enterSubmit(submitUsername);
     }
     private void OnDestroy(){if(account!=null)account.authenticationFinished-=completed;}
 }

@@ -66,22 +66,105 @@ public static class researchIntegrationChecks
         ensure(status==200,"emulator test mailbox verified");
         account.logIn(email,password);yield return idle();ensure(account.signedIn,"real Firebase login accepted");
         bool saved=false;
+        account.chooseUsername("Research_" + Guid.NewGuid().ToString("N").Substring(0,10), (ok, error) => saved=ok);
+        yield return idle();ensure(saved,"unique test username saved");
         account.saveConsent(new consentSubmission {requestId=Guid.NewGuid().ToString(),formVersion=researchConsentState.formVersion,
-            decision=agrees?"adultAgreed":"declined",adultAgreement=agrees},ok=>saved=ok);
+            decision=agrees?"adultAgreed":"declined",adultAgreement=agrees,participantName=agrees?"Local research test":"",consentDate=agrees?"2026-11-13":"",reminders=agrees?"no":"notSpecified"},ok=>saved=ok);
         yield return idle();ensure(saved,"consent confirmed by server");
         account.completeTutorial(ok=>saved=ok);yield return idle();ensure(saved,"fixture onboarding confirmed");
         account.enterPlay();yield return idle();yield return new WaitForSecondsRealtime(.1f);credentials(email,password);
     }
-    private static IEnumerator start()
+    private static IEnumerator start(int standardLevel=-1)
     {
+        // Instruction presentation has its own integration checks. Keep this
+        // recording fixture uninterrupted while exercising the same saved group.
+        bool ready=false;
+        account.prepareInstructions(ok=>ready=ok);yield return idle();ensure(ready,"instruction assignment confirmed");
+        account.acknowledgeInstructions(ok=>ready=ok);yield return idle();ensure(ready,"instruction fixture acknowledged");
+        game.instructionReminderInterval=100000;
         // Short runtime-only conditions; no serialized presets or scenes change.
-        gameSettings.instance.isCustomMode=true;
+        gameSettings.instance.isCustomMode=standardLevel<0;
+        gameSettings.instance.level=standardLevel<0?0:standardLevel;
         gameSettings.instance.customPreset=new gameSettings.levelPreset {notesPerSequence=3,noteDuration=.4f,pauseBetweenNotes=.15f,
             octaveShifts=new[]{-1,0,1},predictionWindow=1,cometSpawnDelay=1.5f,pauseBetweenRounds=.25f,cometSpeed=2};
         yield return keys();
         account.requestStart(()=>invoke(game,"beginGame"));yield return idle();
         ensure(game.isGameActive,"actual gameplay begins with a confirmed cloud session");
         yield return new WaitForSecondsRealtime(.12f);
+    }
+
+    private static IEnumerator levelCap()
+    {
+        yield return start(0);
+        string path=player+"/sessions/"+account.activeSessionId;
+        int advances=0,rounds=0;
+        Action advanced=()=>advances++;
+        game.onLevelAdvanced+=advanced;
+        try
+        {
+            // Real first predictions cross every boundary. At Level 4, complete
+            // the eight-answer streak and another round without creating Level 5.
+            int[] streaks={1,3,5,9};
+            for(int level=0;level<streaks.Length;level++)
+            {
+                for(int i=0;i<streaks[level];i++)
+                {
+                    yield return until(()=>game.roundState==gameManager.roundStateType.prediction,"level-cap trial",15);
+                    ensure(gameSettings.instance.level==level,"correct starting level for each streak");
+                    float previousAura=game.aura;
+                    int target=(int)field(game,"currentQuadrant");
+                    if(level==3 && i==0)loseResearchAck=true;
+                    yield return keys(controlLayout.key(target,controlLayout.leftHanded),Key.F);
+                    yield return keys();
+                    ensure(game.roundState==gameManager.roundStateType.resolved,"real prediction resolves level-cap trial");
+                    ensure(game.aura-previousAura>=150f && game.aura-previousAura<=300f,"Aura rewards continue at every level");
+                    int expected=level<3 && i==streaks[level]-1?level+1:level;
+                    ensure(gameSettings.instance.level==expected,"progression stops at index 3 without demotion");
+                    rounds++;
+                }
+            }
+        }
+        finally { game.onLevelAdvanced-=advanced; }
+
+        account.capture(false);account.retrySave();yield return idle();
+        ensure(advances==3 && !account.hasPendingSave && lostAcks==1,"three level-ups and safe retry at the cap");
+        yield return read(path);
+        ensure((int)values(body)["highestLevel"]==3 && (int)values(body)["score"]==Mathf.RoundToInt(game.aura),"Level 4 checkpoint and actual Aura confirmed by database");
+        int count=0;yield return list(path+"/trials",n=>count=n);
+        ensure(count==rounds,"level-cap retries create no duplicate trials");
+        yield return read(path+"/trials/"+(rounds-1));
+        ensure((int)values(body)["level"]==3 && (string)values(body)["resolution"]=="Predicted","trial after full Level 4 streak saves successfully");
+        account.refreshProgress();yield return idle();
+        ensure(account.progress.highestLevel==3,"account refresh retrieves Level 4");
+        account.requestConsent();yield return idle();account.enterPlay();yield return idle();
+
+        // Old out-of-range runtime settings must be corrected before recording.
+        yield return start(12);
+        ensure(gameSettings.instance.level==3 && ((researchTrialRecord)field(game.research,"trial")).level==3,"stale starting level is capped before the first research record");
+        string timeoutPath=player+"/sessions/"+account.activeSessionId;
+        float before=game.aura;
+        Time.timeScale=0;
+        yield return new WaitForSecondsRealtime(gameSettings.instance.getCurrentPreset().predictionWindow+.1f);
+        ensure(game.aura==before && game.roundState==gameManager.roundStateType.prediction,"paused prediction window cannot charge a timeout penalty");
+        Time.timeScale=1;
+        yield return until(()=>(float)field(game,"cometSpawnTime")>=0,"Level 4 timeout",10);
+        ensure(game.aura==before-50f,"natural timeout deducts exactly 50 Aura");
+        invoke(game,"applyPredictionPenalty");
+        ensure(game.aura==before-50f,"repeated timeout penalty request is ignored");
+        int lane=(int)field(game,"currentQuadrant");
+        yield return keys(controlLayout.key(lane,controlLayout.leftHanded),Key.F);
+        yield return until(()=>game.roundState==gameManager.roundStateType.resolved,"timeout beam recovery",15);
+        yield return keys();
+        ensure(game.aura>=before-25f && game.aura<=before,"timeout recovery retains the 25-50 Aura reward");
+        ensure(gameSettings.instance.level==3,"timeout and recovery do not demote Level 4");
+        account.capture(false);account.retrySave();yield return idle();
+        yield return read(timeoutPath+"/trials/0");var timeout=values(body);
+        ensure((int)timeout["level"]==3 && timeout["firstDecision"].Type==JTokenType.Null && timeout["secondDecision"].Type==JTokenType.Null &&
+            (string)timeout["predictionStatus"]=="notAttempted" && (string)timeout["resolution"]=="Destroyed","timeout recovery saves without invented research decisions");
+        yield return read(timeoutPath);
+        ensure((int)values(body)["score"]==Mathf.RoundToInt(game.aura),"database confirms timeout deduction and recovery reward");
+        account.requestConsent();yield return idle();account.enterPlay();yield return idle();
+        lostAcks=0;
     }
     public static void run()
     {
@@ -93,23 +176,29 @@ public static class researchIntegrationChecks
     private static IEnumerator check()
     {
         string email=null,password=null;yield return newAccount(true,(e,p)=>{email=e;password=p;});
+        yield return levelCap();
         yield return start();string run=account.activeSessionId,path=player+"/sessions/"+run;
         int target=(int)field(game,"currentQuadrant"),wrong=(target+1)%4;
         yield return keys(controlLayout.key(wrong,controlLayout.leftHanded),Key.F);
         yield return new WaitForSecondsRealtime(.3f);
+        ensure(game.aura==-50f,"wrong prediction still costs 50 Aura only once");
         var recording=(researchTrialRecord)field(game.research,"trial");
         ensure(recording.firstDecision!=null && recording.firstDecision.quadrant==wrong,"accepted real wrong shot records first decision");
-        ensure(recording.secondDecision==null,"autofire in initial wrong lane does not create a second guess");
+        ensure(recording.secondDecision==null,"charging in initial wrong lane does not create a second guess");
         yield return keys(controlLayout.key(target,controlLayout.leftHanded),Key.F);
         yield return new WaitForSecondsRealtime(.25f);
-        ensure(recording.secondDecision!=null && recording.secondDecision.quadrant==target,"explicit lane switch plus fired shot records second guess");
+        ensure(recording.secondDecision!=null && recording.secondDecision.quadrant==target,"explicit lane switch plus charge start records second guess");
         double secondTime=recording.secondDecision.atMs;
+        yield return keys(controlLayout.key((target+2)%4,controlLayout.leftHanded),Key.F);
+        yield return new WaitForSecondsRealtime(.25f);
+        ensure(recording.secondGuessRevised && recording.secondDecision.quadrant==target && recording.secondDecision.atMs==secondTime,
+            "later pre-spawn charge flags a revision without replacing the original second decision");
         yield return keys();Time.timeScale=0;yield return null;yield return null;
         double before=(double)invoke(game.research,"now");yield return new WaitForSecondsRealtime(.4f);
         double after=(double)invoke(game.research,"now");ensure(after-before<2,"research clock excludes deliberate pause");Time.timeScale=1;
         yield return until(()=>(float)field(game,"cometSpawnTime")>=0,"comet emergence",10);
         yield return keys(controlLayout.key(target,controlLayout.leftHanded),Key.F);
-        yield return until(()=>game.roundState==gameManager.roundStateType.resolved,"actual backup-shot destruction",15);
+        yield return until(()=>game.roundState==gameManager.roundStateType.resolved,"actual charging-beam destruction",15);
         yield return keys();
         ensure(recording.resolution=="Destroyed" && recording.secondDecision.atMs==secondTime,"post-spawn recovery preserves the first pre-reveal second guess");
         yield return until(()=>game.roundState==gameManager.roundStateType.prediction,"next trial",15);
@@ -120,6 +209,11 @@ public static class researchIntegrationChecks
         account.retrySave();yield return idle();
         ensure(!account.hasPendingSave,"retry confirms real committed trial and notes");
         yield return read(path+"/trials/0");var first=values(body);
+        ensure((string)first["settings"]["backupWeapon"]=="chargingBeam-v1" &&
+            (float)first["settings"]["fullChargeSeconds"]==1f && (float)first["settings"]["beamLength"]==10.5f,
+            "database confirms the actual beam and charge settings");
+        ensure((bool)first["secondGuessRevised"] && (int)first["secondDecision"]["quadrant"]==recording.secondDecision.quadrant,
+            "database keeps the first second guess and the later-revision flag");
         ensure((bool)first["wasPaused"] && first["secondDecision"]["atMs"].Type!=JTokenType.Null,"stored pause flag and millisecond second-decision time");
         ensure((double)first["secondDecision"]["atMs"]<(double)first["cometSpawnedAtMs"],"second guess precedes actual emergence");
         yield return read(path+"/trials/0/notes/0");var tone=values(body);
@@ -160,6 +254,8 @@ public static class researchIntegrationChecks
 
         yield return start();string timeoutPath=player+"/sessions/"+account.activeSessionId;
         yield return until(()=>!game.isGameActive,"consented timeout/collision",30);account.retrySave();yield return idle();
+        yield return read(timeoutPath);
+        ensure((int)values(body)["score"]==-150,"timeout and impact save their separate 50 and 100 Aura penalties");
         yield return read(timeoutPath+"/trials/0");var timeout=values(body);
         ensure((string)timeout["resolution"]=="Hit" && timeout["firstDecision"].Type==JTokenType.Null &&
             timeout["secondDecision"].Type==JTokenType.Null && (string)timeout["predictionStatus"]=="notAttempted","actual no-response collision saves null decisions and spawn time");

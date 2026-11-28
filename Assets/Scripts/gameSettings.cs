@@ -4,6 +4,9 @@ public class gameSettings : MonoBehaviour
 {
     public static gameSettings instance { get; private set; }
 
+    // Levels 1-4 use indexes 0-3 in gameplay and saved records.
+    public const int maxLevelIndex = 3;
+
     [System.Serializable]
     public class levelPreset
     {

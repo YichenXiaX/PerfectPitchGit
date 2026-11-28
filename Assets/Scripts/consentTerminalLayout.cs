@@ -9,13 +9,14 @@ public class consentTerminalLayout : MonoBehaviour
     private GameObject previousPage;
     private Vector2 previousSize;
     private string previousMessage;
+    public void invalidate() { previousPage = null; }
     private void LateUpdate() { reflow(); }
     public void reflow()
     {
         if(ui==null)ui=GetComponent<researchConsentUi>();
         if(ui==null)return;
         var page=ui.openingPanel.activeSelf?ui.openingPanel:ui.adult.panel.activeSelf?ui.adult.panel:
-            ui.child.panel.activeSelf?ui.child.panel:ui.parent.panel.activeSelf?ui.parent.panel:null;
+            ui.parent.panel.activeSelf?ui.parent.panel:null;
         if(page==null)return;
         var canvas=(RectTransform)transform;
         string message=ui.statusText==null?"":ui.statusText.text;

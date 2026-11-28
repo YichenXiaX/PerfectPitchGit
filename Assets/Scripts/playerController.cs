@@ -5,13 +5,15 @@ public class playerController : MonoBehaviour
 {
     [UnityEngine.Serialization.FormerlySerializedAs("celebrationVFX")] public celebrationVfx celebrationVfx;
     [UnityEngine.Serialization.FormerlySerializedAs("laserVFX")] public laserBeamVfx laserVfx;
-    public GameObject bulletPrefab, failedPredictionBulletPrefab;
+    public chargingBeam chargingBeamPrefab;
+    public chargingBeam backupBeam { get; private set; }
     public Transform firePoint;
     public AudioSource correctLaserSound, normalLaserSound;
     [UnityEngine.Serialization.FormerlySerializedAs("teleportVFX")] public teleportVfx teleportVfx;
-    [Tooltip("Seconds between held-fire shots, using gameplay time. Minimum 0.05 seconds.")]
+    [Tooltip("Minimum gameplay seconds between weapon activations. Releasing or switching lanes cannot bypass this cooldown.")]
     [Min(heldFireState.minimumInterval)] public float shotInterval = .20f;
     public event System.Action<int,bool> onShotFired;
+    public event System.Action<int> onChargeStarted;
     private readonly heldFireState fireState = new heldFireState();
     private InputAction[] laneActions;
     private gameManager manager;
@@ -20,7 +22,6 @@ public class playerController : MonoBehaviour
     private int currentQuadrant => fireState.lane;
     private bool switchedAfterPrediction;
     private bool activeLeftHanded;
-    private float unitWidth;
     private bool focused = true;
     public static bool fireHeld => Keyboard.current != null && Keyboard.current.fKey.isPressed;
     public bool inputBlocked => !focused || !isActiveAndEnabled || Time.timeScale <= 0 || manager == null || !manager.isGameActive || manager.roundState == gameManager.roundStateType.resolved || (manager.isPractice && !manager.practiceInputEnabled) || accountUi.isBlocking || (settings != null && settings.settingPanel != null && settings.settingPanel.activeInHierarchy);
@@ -28,8 +29,12 @@ public class playerController : MonoBehaviour
     {
         manager = gameManager.instance;
         settings = FindFirstObjectByType<settingsUi>(FindObjectsInactive.Include);
-        unitWidth = Camera.main.orthographicSize * 2 * Camera.main.aspect / 8;
         if(manager != null) manager.onRoundStart += handleRoundStart;
+        if (chargingBeamPrefab != null)
+        {
+            backupBeam = Instantiate(chargingBeamPrefab, firePoint);
+            backupBeam.initialize(this, manager);
+        }
         activeLeftHanded = controlLayout.leftHanded;
         bindKeys();
     }
@@ -51,16 +56,30 @@ public class playerController : MonoBehaviour
     // InputActions preserve event order, including multiple key presses in a frame.
     private void selectLane(int lane)
     {
-        if(inputBlocked) return;
+        if(inputBlocked || activeLeftHanded != controlLayout.leftHanded) return;
+        if (lane != currentQuadrant) backupBeam?.stopCharging();
         if(hasPredictedThisRound && lane != currentQuadrant) switchedAfterPrediction=true;
         fireState.select(lane);
-        var position=transform.position; position.x=unitWidth*(-3+lane*2);
+        var position=transform.position; position.x=manager.getLaneX(lane);
         transform.position=position; moveShip(position);
     }
     private void Update()
     {
         if(activeLeftHanded != controlLayout.leftHanded) { activeLeftHanded=controlLayout.leftHanded; bindKeys(); }
         handleShoot();
+    }
+    private void LateUpdate()
+    {
+        // An overlay or a resolved round can begin after this controller's Update.
+        if (inputBlocked) clearHeldInput(false);
+
+        // Keep the selected lane aligned after resizing or a delayed teleport effect.
+        if (manager != null && manager.isGameActive && currentQuadrant >= 0)
+        {
+            var position = transform.position;
+            position.x = manager.getLaneX(currentQuadrant);
+            transform.position = position;
+        }
     }
     private void OnValidate() { if(float.IsNaN(shotInterval) || float.IsInfinity(shotInterval)) shotInterval=.2f; shotInterval=Mathf.Max(heldFireState.minimumInterval,shotInterval); }
     private void OnApplicationFocus(bool value) { focused=value; clearHeldInput(false); }
@@ -70,26 +89,49 @@ public class playerController : MonoBehaviour
         if(manager != null) manager.onRoundStart -= handleRoundStart;
         if(laneActions != null) foreach(var action in laneActions) action.Dispose();
     }
-    public void clearHeldInput(bool clearLane) { fireState.reset(clearLane); }
+    public void clearHeldInput(bool clearLane)
+    {
+        fireState.reset(clearLane);
+        backupBeam?.stopCharging();
+    }
     private void handleRoundStart(int quadrant) { hasPredictedThisRound=false; switchedAfterPrediction=false; clearHeldInput(false); }
     public void handleShoot()
     {
         bool held=currentQuadrant>=0 && Keyboard.current != null && Keyboard.current[controlLayout.key(currentQuadrant,activeLeftHanded)].isPressed;
-        if(!fireState.tick(Time.timeAsDouble,shotInterval,fireHeld,held,inputBlocked)) return;
-        int firedLane=currentQuadrant;
-        if(!manager.acceptsShot(firedLane,!hasPredictedThisRound)) return;
-        if(!hasPredictedThisRound)
+        if (!fireState.eligible(fireHeld, held, inputBlocked))
         {
-            hasPredictedThisRound=true;
+            backupBeam?.stopCharging();
+            return;
+        }
+
+        if (hasPredictedThisRound && backupBeam != null && backupBeam.isCharging)
+        {
+            backupBeam.advance(Time.deltaTime);
+            return;
+        }
+
+        if (!fireState.tick(Time.timeAsDouble, shotInterval, fireHeld, held, false)) return;
+        int firedLane = currentQuadrant;
+        if (!manager.acceptsShot(firedLane, !hasPredictedThisRound)) return;
+
+        if (!hasPredictedThisRound)
+        {
+            hasPredictedThisRound = true;
             manager.onPlayerPrediction(firedLane);
-            onShotFired?.Invoke(firedLane,true);
+            onShotFired?.Invoke(firedLane, true);
+            return;
         }
-        else
-        {
-            simpleShot();
-            if(switchedAfterPrediction && manager.isSecondGuessWindow) manager.onSecondGuess(currentQuadrant);
-            onShotFired?.Invoke(firedLane,false);
-        }
+
+        if (backupBeam == null) return;
+        backupBeam.beginCharge();
+        normalLaserSound.Play();
+
+        // Record intent when charging actually begins, not when the beam reaches
+        // a visible target. The manager keeps only the first pre-spawn choice.
+        if (switchedAfterPrediction && manager.isSecondGuessWindow)
+            manager.onSecondGuess(firedLane);
+
+        onChargeStarted?.Invoke(firedLane);
     }
     public void fancyShot()
     {
@@ -121,15 +163,10 @@ public class playerController : MonoBehaviour
     }
 
 
-    public void failedPredictionShot() //calls special bullet prefab
+    public void failedPredictionShot()
     {
-        GameObject failedPredictionBullet = Instantiate(failedPredictionBulletPrefab, firePoint.position, firePoint.rotation);
-        normalLaserSound.Play();
-    }
-
-    public void simpleShot()
-    {
-        GameObject bullet = Instantiate(bulletPrefab, firePoint.position, firePoint.rotation);
+        // A missed prediction keeps its sound; backup damage comes only from
+        // the held beam. No projectile is left behind in this lane.
         normalLaserSound.Play();
     }
 

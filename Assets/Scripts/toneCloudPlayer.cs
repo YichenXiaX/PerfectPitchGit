@@ -1,5 +1,4 @@
 using UnityEngine;
-using System.Collections.Generic;
 
 [RequireComponent(typeof(AudioSource))]
 public class toneCloudPlayer : MonoBehaviour
@@ -14,131 +13,121 @@ public class toneCloudPlayer : MonoBehaviour
     public float minOctaveOffset = 0.3f;
     public float maxOctaveOffset = 1.5f;
 
-    // ©¤©¤ internal ©¤©¤
-
-    private class tone
-    {
-        public float frequency;
-        public double startTime;
-        public float duration;
-        public float fadeIn;
-        public float maxGain;
-        public double phase;
-    }
-
-    private readonly List<tone> tones = new List<tone>();
+    private AudioSource audioSource;
+    private AudioClip cloudClip;
+    private float[] samples;
     private int sampleRate;
-    private double nextCleanup;
+    private bool pausedWithGame;
 
-    void Start()
+    private void Awake()
     {
-        sampleRate = AudioSettings.outputSampleRate;
-
-        // play a silent looping clip so OnAudioFilterRead is called
-        var src = GetComponent<AudioSource>();
-        src.clip = AudioClip.Create("_silence", sampleRate, 1, sampleRate, false);
-        src.loop = true;
-        src.Play();
+        audioSource = GetComponent<AudioSource>();
+        audioSource.playOnAwake = false;
+        audioSource.loop = false;
     }
 
-
-    /// <summary>
-    /// Schedule a tone cloud that lasts <paramref name="duration"/> seconds.
-    /// </summary>
+    /// <summary>Play the inter-round tones, including the last tone's fade.</summary>
     public void playToneCloud(float duration)
     {
-        double now = AudioSettings.dspTime;
-        double end = now + duration;
+        stopCloud();
+        if (!isActiveAndEnabled || duration <= 0f || toneDuration <= 0f) return;
 
-        lock (tones)
+        int rate = AudioSettings.outputSampleRate;
+        if (rate <= 0) rate = 44100;
+        int sampleCount = Mathf.CeilToInt((duration + toneDuration) * rate);
+
+        // WebGL does not run OnAudioFilterRead. Fill a complete, non-streaming
+        // clip instead, using the same square waves and envelopes on all platforms.
+        if (cloudClip == null || sampleRate != rate || samples.Length != sampleCount)
         {
-            // steady 440 Hz pulse
-            double pulseInterval = 1.0 / pulseRate;
-            for (double t = now; t < end; t += pulseInterval)
-                addTone(baseFrequency, toneDuration, t);
+            if (cloudClip != null) Destroy(cloudClip);
+            sampleRate = rate;
+            samples = new float[sampleCount];
+            cloudClip = AudioClip.Create("Tone cloud", sampleCount, 1, sampleRate, false);
+        }
+        else
+        {
+            System.Array.Clear(samples, 0, samples.Length);
+        }
 
-            // random scattered tones
-            double randInterval = 1.0 / randomRate;
-            for (double t = now; t < end; t += randInterval)
+        if (pulseRate > 0f)
+            for (int index = 0; index < Mathf.CeilToInt(duration * pulseRate); index++)
+                addTone(baseFrequency, index / (double)pulseRate);
+
+        if (randomRate > 0f)
+            for (int index = 0; index < Mathf.CeilToInt(duration * randomRate); index++)
             {
                 float sign = Random.value < 0.5f ? -1f : 1f;
-                float oct = minOctaveOffset + Random.value * (maxOctaveOffset - minOctaveOffset);
-                float freq = baseFrequency * Mathf.Pow(2f, sign * oct);
-                addTone(freq, toneDuration, t);
+                float octave = minOctaveOffset + Random.value * (maxOctaveOffset - minOctaveOffset);
+                addTone(baseFrequency * Mathf.Pow(2f, sign * octave), index / (double)randomRate);
             }
+
+        // WebGL requires replacing the whole clip, starting at offset zero.
+        if (!cloudClip.SetData(samples, 0))
+        {
+            Debug.LogError("Tone cloud audio could not be prepared.", this);
+            return;
+        }
+        audioSource.clip = cloudClip;
+        audioSource.Play();
+        pauseWithGame();
+    }
+
+    private void addTone(float frequency, double startTime)
+    {
+        double dt = 1.0 / sampleRate;
+        double phase = 0;
+        float fadeIn = Mathf.Clamp(toneFadeIn, 0f, toneDuration);
+        int firstSample = (int)System.Math.Ceiling(startTime * sampleRate);
+        int endSample = System.Math.Min(samples.Length, (int)System.Math.Ceiling((startTime + toneDuration) * sampleRate));
+
+        for (int i = firstSample; i < endSample; i++)
+        {
+            double elapsed = i * dt - startTime;
+            float envelope = elapsed < fadeIn ? (float)(elapsed / fadeIn) :
+                (float)((toneDuration - elapsed) / System.Math.Max(dt, toneDuration - fadeIn));
+
+            phase += frequency * dt;
+            phase -= System.Math.Floor(phase);
+            float wave = phase < 0.5 ? 1f : -1f;
+            samples[i] += wave * Mathf.Clamp01(envelope) * toneGain;
         }
     }
 
-    /// <summary>Stop all tones immediately.</summary>
+    private void Update()
+    {
+        pauseWithGame();
+    }
+
+    private void pauseWithGame()
+    {
+        // Settings pauses gameplay time. Account overlays can also pause this
+        // source directly; only resume a pause that this component started.
+        if (Time.timeScale <= 0f && audioSource.isPlaying)
+        {
+            audioSource.Pause();
+            pausedWithGame = true;
+        }
+        else if (Time.timeScale > 0f && pausedWithGame)
+        {
+            audioSource.UnPause();
+            pausedWithGame = false;
+        }
+    }
+
     public void stopCloud()
     {
-        lock (tones) { tones.Clear(); }
+        if (audioSource != null) audioSource.Stop();
+        pausedWithGame = false;
     }
 
-
-
-    private void addTone(float frequency, float duration, double startTime)
+    private void OnDisable()
     {
-        tones.Add(new tone
-        {
-            frequency = frequency,
-            startTime = startTime,
-            duration = duration,
-            fadeIn = toneFadeIn,
-            maxGain = toneGain,
-            phase = 0
-        });
+        stopCloud();
     }
 
-    /// <summary>
-    /// Synthesises square-wave tones on the audio thread.
-    /// </summary>
-    void OnAudioFilterRead(float[] data, int channels)
+    private void OnDestroy()
     {
-        double time = AudioSettings.dspTime;
-        double dt = 1.0 / sampleRate;
-
-        lock (tones)
-        {
-            for (int i = 0; i < data.Length; i += channels)
-            {
-                double t = time + (i / channels) * dt;
-                float mix = 0f;
-
-                for (int j = 0; j < tones.Count; j++)
-                {
-                    tone tone = tones[j];
-                    double elapsed = t - tone.startTime;
-
-                    if (elapsed < 0 || elapsed > tone.duration) continue;
-
-                    // envelope: 5 ms ramp up ¡ú linear ramp down to 0
-                    float env;
-                    if (elapsed < tone.fadeIn)
-                        env = (float)(elapsed / tone.fadeIn) * tone.maxGain;
-                    else
-                        env = Mathf.Lerp(tone.maxGain, 0f,
-                              (float)((elapsed - tone.fadeIn) / (tone.duration - tone.fadeIn)));
-
-                    // square wave
-                    tone.phase += tone.frequency * dt;
-                    if (tone.phase >= 1.0) tone.phase -= (int)tone.phase;
-                    float wave = tone.phase < 0.5 ? 1f : -1f;
-                    //float wave = Mathf.Sin((float)(tone.phase * 2.0 * System.Math.PI));
-                    mix += wave * env;
-                }
-
-                for (int c = 0; c < channels; c++)
-                    data[i + c] += mix;
-            }
-
-            // housekeeping ¡ª remove expired tones every 0.5 s
-            if (time > nextCleanup)
-            {
-                double now = time;
-                tones.RemoveAll(tone => now > tone.startTime + tone.duration);
-                nextCleanup = time + 0.5;
-            }
-        }
+        if (cloudClip != null) Destroy(cloudClip);
     }
 }

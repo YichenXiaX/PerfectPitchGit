@@ -1,76 +1,127 @@
-Informed Parental Consent for Participation in a Research Study
+INFORMED PARENTAL CONSENT FORM FOR PARTICIPATION IN A RESEARCH STUDY
 
-Study Title: Incidental Learning of Perceptual Categories in a Gamified Environment
+Title of Study: Incidental Learning of Perceptual Categories in a Gamified Environment
 
 Study Number: IRB25-1110
 
-Principal Investigator: Dr. Shannon Heald, University of Chicago, The Attention, Perception, and Experience (APEX) Lab, Department of Psychology.
+Principal Investigator: Dr. Shannon Heald The University of Chicago The Attention, Perception, and Experience (APEX) Lab; Department of Psychology smbowdre@uchicago.edu
 
-### 1. Purpose of the Study
+1. Purpose of the Study
 
-Your child is invited to participate in a research study investigating whether children can learn to recognize musical pitches (absolute pitch) while playing a video game. The goal is to understand how learning can occur through engaging, non-explicit activities.
+Your child is invited to participate in a research study exploring whether children can learn to recognize musical pitches—also called absolute pitch—through incidental learning in a video game setting. The goal of this research is to better understand how learning can occur through engaging activities that are not explicitly educational.
 
-### 2. Procedures
+2. Procedures
 
-- Your child will play a web-based video game for as long as they wish.
-- In the game, your child pilots a spaceship that shoots targets linked to clusters of musical tones.
-- They may stop playing or take breaks at any time.
-- After gameplay, your child will complete a brief (~10 minute) tone-identification task.
-- Your child will also complete a short questionnaire about age, gender, and musical background.
-- No identifying audio or video will be recorded.
+If you and your child agree to participate:
 
-### 3. Potential Risks
+●    Your child will play a video game for as long as they wish.
 
-This study involves minimal risk, which may include:
+●    Your child will control a spaceship that shoots targets, each associated with a cluster of musical tones pulled from multiple Western musical note classes. Your child may stop playing at any time.
 
-- Mild fatigue or frustration while playing the game.
-- Repeated simple tones that may be somewhat annoying.
+●    At the end of the experiment, your child will complete a short (~10 minute) tone-identification assessment.
 
-Your child can pause or stop the game at any time.
+●    Your child will also complete a brief questionnaire including their age, gender, and musical background (e.g., musical training or exposure at home).
 
-### 4. Potential Benefits
+●    No identifying audio or video recordings will be collected.
 
-Your child may not receive direct personal benefits. However, this research may advance understanding of how children learn implicitly through interactive tasks and may inform future approaches in music education or cognitive development.
+3. Potential Risks
 
-### 5. Confidentiality
+This study presents minimal risk. Possible risks include:
 
-- Your child will be assigned an ID number; their data will not be labeled with their name.
-- We will not intentionally collect identifying information about you or your child in the game data.
-- All data will be stored on secure computers or University-approved services (e.g., Box) controlled by the research team.
-- Once fully anonymized, data may be shared in repositories such as the Open Science Framework (OSF) for scientific transparency.
-- If you or your child withdraw, data collected up to that point may still be used in anonymized analyses, stored and used as described above.
+●    Minor fatigue or frustration while playing the game.
 
-### 6. Voluntary Participation and Right to Withdraw
+●    Repeated exposure to simple tones, which may be mildly annoying to some children.
 
-- Your child’s participation is completely voluntary.
-- You and your child may decline to participate without penalty.
-- You or your child may withdraw at any time, for any reason.
-- Your child may skip any questions they do not wish to answer.
+●    Information such as email and, if you so choose, phone number attached to participant responses may be leaked in the event of a data breach.
 
-### 7. Optional Follow-Up Participation
+Children may stop the game or take a break at any time.
 
-Some children may qualify for a ~30-minute follow-up survey based on their performance in the game and pitch tasks. You may choose whether your child can be contacted for this.
+4. Potential Benefits
 
-- If you consent, you can provide an email or phone number where we may reach you.
-- This contact information will be stored separately from your child’s game data.
-- It will be used only for scheduling related follow-up studies.
+Your child may not receive direct personal benefits. However:
 
-### 8. Contact Information
+●    The study may advance understanding of how children learn unconsciously through interactive tasks.
 
-If you have questions about the study, please contact:
+●    This research could inform new approaches in music education or cognitive development.
 
-Dr. Shannon Heald, smbowdre@uchicago.edu
+5. Confidentiality
 
-If you have questions about your rights or feel your child has been harmed by participating, you may contact the University of Chicago Social & Behavioral Sciences IRB at (773) 702-2915 or sbs-irb@uchicago.edu.
+Your child’s data will be kept strictly confidential:
 
-### 9. Parental Consent
+●    You will be assigned a random participant ID number—your email and, if you so choose, your phone number, will be linked to your ID number and responses.
 
-By checking the box and signing below, you confirm that:
+●    All data will be stored on secured computers owned by the University of Chicago or by the researchers. In addition, whenever data is stored or transferred online, it will be stored using secured services provided by the University (like Box).
 
-- Your child is at least 12 years old.
-- You are the child’s parent or legal guardian.
-- You give permission for your child to participate in the study described above.
+●    Only anonymized data will be used in potential future research.
 
-### 10. Child Assent Confirmation
+●    Once data is fully anonymized, data will be shared in data repository sites such as Open Science Framework (OSF). Only this anonymized data will also be made available to any colleagues wishing to check our analysis and methods.
 
-You also confirm that the study has been explained to your child in age-appropriate language, they had the chance to ask questions, and they indicated that they wish to participate.
+●    If you or your child decides to withdraw, data collected up until the point of withdrawal may still be included in analysis (anonymized, stored, and used in the same ways as complete trials mentioned above).
+
+6. Voluntary Participation and Right to Withdraw
+
+Participation is entirely voluntary. You and your child may:
+
+●    Decline to participate with no penalty.
+
+●    Withdraw from the study at any time without consequences.
+
+●    Choose not to answer any question your child is uncomfortable with.
+
+7. Optional Follow-Up Participation
+
+Some children may qualify for an optional 30-minute follow-up survey, based on their performance in the initial game and pitch tasks. You may choose whether or not your child may be contacted for this.
+
+☐ I give permission for my child to be contacted for an optional follow-up survey.
+
+☐ I do not give permission for follow-up contact.
+
+If permission is granted, please provide a preferred email or phone contact:
+
+This contact information will be stored separately from your child's game data to protect their privacy and will be used solely for scheduling the follow-up.
+
+8. Contact Information
+
+If you have questions about the study or your child’s rights, please contact:
+
+●    Principal Investigator: Dr. Shannon Heald, smbowdre@uchicago.edu
+
+●    University of Chicago Social & Behavioral Sciences Institutional Review Board (IRB): (773) 702-2915, sbs-irb@uchicago.edu
+
+9. Parental Consent
+
+Please check the box and sign below if you agree to allow your child to participate in the study:
+
+☐ I attest that my child is at least 12 years old, and give permission for my child to participate in the study described above.
+
+☐ I consent for my child to be contacted about other studies in the future based off of their gameplay performance.
+
+Child’s Name (Printed): __________________________________________
+
+Parent/Guardian’s Name (Printed): ________________________________
+
+Parent/Guardian’s Signature: _____________________________________
+
+Date: ________________________
+
+10. Child Assent
+
+By signing below, I confirm that:
+
+●   The study has been explained to my child in age-appropriate language by me.
+
+●   My child had the opportunity to ask questions and all questions were answered.
+
+●   My child verbally assented to participate in this study.
+
+●   My child understands what they will be doing and has indicated that they are comfortable taking part.
+
+☐ I confirm that my child understands the study and wishes to participate.
+
+☐ I consent for my child to be contacted about other studies in the future based off of their gameplay performance.
+
+Parent/Guardian’s Name (Printed): ________________________________
+
+Parent/Guardian’s Signature: _____________________________________
+
+Date: ________________________

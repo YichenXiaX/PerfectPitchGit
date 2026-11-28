@@ -116,7 +116,7 @@ public partial class cloudAccount
         string id=(string)identity["localId"];
         if((bool?)identity["emailVerified"]!=true || string.IsNullOrEmpty(id)) {setMessage("A verified email account is required.");yield break;}
         if(ownerId!=null && ownerId!=id && activeSessionId!=null){setMessage("Log back into the original account to finish saving this run.");yield break;}
-        if(userId!=id){profile=new profileRecord();progress=new progressRecord();researchConsentState.reset();}
+        if(userId!=id){profile=new profileRecord();progress=new progressRecord();instructions=new instructionRecord();researchConsentState.reset();}
         userId=id;accessToken=tokens.access_token;refreshToken=tokens.refresh_token;expiresAt=Time.realtimeSinceStartupAsDouble+tokens.expires_in;
         pendingFirebaseTokens=null;pendingFirebaseEmail=null;
         yield return loadProgress();

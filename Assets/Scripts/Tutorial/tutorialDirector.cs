@@ -5,7 +5,7 @@ using TMPro;
 public class tutorialDirector : MonoBehaviour
 {
     public static tutorialDirector instance {get;private set;}
-    public enum lesson { controls, signal, mapping, demonstration, octaves, correct, celebrating, success, miss, awaitingComet, spotlight, recovery, secondGuess, release, impactArrival, impactSpotlight, impact, gameOver, assessment, assessmentRetry, complete, saved }
+    public enum lesson { controls, signal, instructions, mapping, demonstration, octaves, correct, celebrating, success, miss, awaitingComet, spotlight, recovery, secondGuess, release, impactArrival, impactSpotlight, impact, gameOver, assessment, assessmentRetry, complete, saved }
     public lesson state {get;private set;}
     public int demoQuadrant {get;private set;}
     public bool cuePlaying {get;private set;}
@@ -25,6 +25,8 @@ public class tutorialDirector : MonoBehaviour
     private bool correctDone,missDone,recoveryDone,impactDone,restartDone,cueHeard,previousAudioPause;
     private float lastAuraChange;
     private int cueGeneration,assessmentErrors;
+    private bool instructionRequestPending;
+    private string instructionError = "";
     private void Awake(){instance=this;previousAudioPause=AudioListener.pause;}
     private IEnumerator Start()
     {
@@ -73,16 +75,23 @@ public class tutorialDirector : MonoBehaviour
         bool showPreview=state==lesson.correct || state==lesson.miss;preview.gameObject.SetActive(showPreview);
         if(showPreview)preview.sprite=gameSettings.instance.cometPrefabs[state==lesson.correct?1:3].GetComponentInChildren<SpriteRenderer>().sprite;
         replay.gameObject.SetActive(state==lesson.gameOver);listen.gameObject.SetActive(isCueStep);
-        bool navigable=state==lesson.controls || state==lesson.signal || map || state==lesson.success || state==lesson.spotlight || state==lesson.impactSpotlight || state==lesson.secondGuess || state==lesson.assessmentRetry || state==lesson.complete || state==lesson.saved;
+        bool navigable=state==lesson.controls || state==lesson.signal || state==lesson.instructions || map || state==lesson.success || state==lesson.spotlight || state==lesson.impactSpotlight || state==lesson.secondGuess || state==lesson.assessmentRetry || state==lesson.complete || state==lesson.saved;
         next.gameObject.SetActive(navigable);next.interactable=!cuePlaying && (!isCueStep || cueHeard);
         next.GetComponentInChildren<TMP_Text>().text=state==lesson.complete || state==lesson.saved?"Enter game":state==lesson.spotlight || state==lesson.impactSpotlight?"Resume":state==lesson.assessmentRetry?"Try again":state==lesson.demonstration && demoQuadrant<3?"Next quadrant":"Continue";
-        panel.metadata.text="HELIOS / FLIGHT CONTROL";panel.progress.text=stepNumber().ToString("00")+" / 10";
+        panel.metadata.text="HELIOS / FLIGHT CONTROL";panel.progress.text=stepNumber().ToString("00")+" / 11";
         panel.preferredWidth=map?680:620;panel.reserveTutorialHud=map;
         hint.text="";
         switch(state)
         {
             case lesson.controls:transmission.text="Take command";body.text="HELIOS is carrying supplies to colonies beyond the settled systems. Its route passes through a comet field, and you operate the cannon that protects the ship.";hint.text="Choose your controls. Hold a quadrant key, then F to fire.";break;
             case lesson.signal:transmission.text="Listen before you aim";body.text="Our engineers have developed a sonar system that detects each comet's wave signature before it appears. The system converts that signal into a short sequence of notes. Your job is to interpret what you hear and fire into the correct quadrant.";hint.text="These are sensor signals converted into sound aboard HELIOS.";break;
+            case lesson.instructions:
+                transmission.text = "Before you begin";
+                body.text = cloudAccount.instance.instructionsReady ? studyInstructions.introduction(cloudAccount.instance.instructions.group) : "Loading your instructions...";
+                hint.text = instructionError;
+                next.interactable = !instructionRequestPending;
+                next.GetComponentInChildren<TMP_Text>().text = instructionRequestPending ? "Please wait..." : instructionError.Length > 0 ? "Retry" : "Continue";
+                break;
             case lesson.mapping:transmission.text="Sound points to a lane";body.text="One octave is divided into four quadrants. Each covers a range of pitches and one type of comet. High pitches are on the left; low pitches are on the right.";hint.text="The keyboard is reversed here to match the lanes: high on the left, low on the right.";break;
             case lesson.demonstration:transmission.text="Listen to Quadrant "+(demoQuadrant+1);body.text="Watch the pitches, comet and key for the same quadrant as the sequence plays.";hint.text="The piano keys are reference points. A signal can fall between them, too. You only need its quadrant; you do not need to name the note.";break;
             case lesson.octaves:transmission.text="Same quadrant, another octave";body.text="A signal can also be played an octave higher or lower. It still belongs to the same quadrant and identifies the same type of comet.";hint.text="Listen to Quadrant 2 in the original octave, then one octave higher, then one octave lower.";break;
@@ -92,28 +101,48 @@ public class tutorialDirector : MonoBehaviour
             case lesson.miss:transmission.text="Try a planned mistake";body.text="Now let's see what happens when a prediction is wrong. This signal belongs to Quadrant 4. For this example, hold "+controlLayout.label(0)+" and press F.";break;
             case lesson.awaitingComet:transmission.text="Watch the fourth lane";body.text="The prediction missed. Watch this comet enter from above.";break;
             case lesson.spotlight:transmission.text="Destroy it to reduce exposure";body.text="The prediction missed, so the comet has entered the ship's path. These comets emit radiation while they remain nearby. Destroy it quickly to reduce the ship's exposure.";hint.text="The Aura change is a prediction penalty, separate from hull damage. Resume when ready.";break;
-            case lesson.recovery:transmission.text="Recover with backup fire";body.text="The comet is in Quadrant 4. Hold "+controlLayout.label(3)+" and hold F to fire. Keep the quadrant key held down while you shoot.";hint.text="Holding F fires repeatedly. One hit is enough to destroy a comet.";break;
-            case lesson.secondGuess:transmission.text="You can change your mind";body.text="After a wrong prediction, switch to your next-best quadrant and keep F held. You can do this before the comet appears.";hint.text="Once you can see the comet, aim at its lane to recover.";break;
+            case lesson.recovery:transmission.text="Power the backup beam";body.text="The comet is in Quadrant 4. Hold "+controlLayout.label(3)+" and F together. Keep holding as the beam charges and reaches the comet.";hint.text="A longer charge reaches farther. Releasing either key or changing lanes resets the charge.";break;
+            case lesson.secondGuess:transmission.text="Keep a steady aim";body.text="The backup beam protects only the lane you are holding. Changing lanes starts its charge again; no beam remains behind.";hint.text="A comet is destroyed when the beam reaches it. Less exposure means less hull damage.";break;
             case lesson.release:transmission.text="Watch an impact";body.text="Release F. In this example, let the comet reach HELIOS without shooting.";break;
             case lesson.impactArrival:transmission.text="Watch the comet arrive";body.text="Follow the comet from the top of its lane toward HELIOS.";break;
             case lesson.impactSpotlight:transmission.text="A comet on course for HELIOS";body.text="This comet is on the same path. Resume to watch what happens if it reaches the ship.";hint.text="Firing is disabled for this example.";break;
             case lesson.impact:transmission.text="Watch the impact";body.text="The comet is approaching HELIOS. Firing is disabled for this example.";break;
             case lesson.gameOver:transmission.text="The run has ended";body.text="If a comet hits HELIOS, the run ends. Select Replay to try again.";break;
             case lesson.assessment:transmission.text="Your turn";body.text="Listen and choose the quadrant yourself. Hold its key and press F. You can replay the sound.";hint.text="Choose from "+controlLayout.label(0)+", "+controlLayout.label(1)+", "+controlLayout.label(2)+", "+controlLayout.label(3)+". Release F before trying.";break;
-            case lesson.assessmentRetry:transmission.text="Listen once more";body.text="That was a different quadrant. Replay the signal and try again.";hint.text=assessmentErrors>1?"Hint: the sequence belongs to Quadrant 3, the third lane from the left.":"Hint: this signal is in the lower half of the base octave. Compare the two lanes on the right.";break;
+            case lesson.assessmentRetry:transmission.text="Listen once more";body.text="That was a different quadrant. Replay the signal and try again.";hint.text=assessmentErrors>1?"Hint: the sequence belongs to Quadrant 3, the third lane from the left.":"Hint: this signal is in the lower half of the base octave, in one of the two lanes on the right.";break;
             case lesson.complete:transmission.text="Ready to take command";body.text="You matched the signal and intercepted the comet. Listen, choose a quadrant, then hold its key and F.";hint.text="Release F before each new signal. Enter game saves your training.";break;
             case lesson.saved:transmission.text="Training saved";body.text="Your training is saved. Take command when ready.";break;
         }
         hint.gameObject.SetActive(hint.text.Length>0);panel.reflow();
     }
-    private int stepNumber(){if(state==lesson.controls)return 1;if(state==lesson.signal)return 2;if(state==lesson.mapping)return 3;if(state==lesson.demonstration)return 4;if(state==lesson.octaves)return 5;if(state<=lesson.success)return 6;if(state<=lesson.recovery)return 7;if(state<=lesson.gameOver)return 8;if(state<=lesson.assessmentRetry)return 9;return 10;}
+    private int stepNumber(){if(state==lesson.controls)return 1;if(state==lesson.signal)return 2;if(state==lesson.instructions)return 3;if(state==lesson.mapping)return 4;if(state==lesson.demonstration)return 5;if(state==lesson.octaves)return 6;if(state<=lesson.success)return 7;if(state<=lesson.recovery)return 8;if(state<=lesson.gameOver)return 9;if(state<=lesson.assessmentRetry)return 10;return 11;}
+
+    private void requestInstructionPage(bool acknowledge)
+    {
+        if (instructionRequestPending) return;
+        instructionRequestPending = true;
+        instructionError = "";
+        render();
+        System.Action<bool> finished = ok =>
+        {
+            if (this == null) return;
+            instructionRequestPending = false;
+            if (state != lesson.instructions) return;
+            instructionError = ok ? "" : cloudAccount.instance.message;
+            if (ok && acknowledge) setState(lesson.mapping);
+            else render();
+        };
+        if (acknowledge) cloudAccount.instance.acknowledgeInstructions(finished);
+        else cloudAccount.instance.prepareInstructions(finished);
+    }
     private void advance()
     {
         if(!next.gameObject.activeSelf || !next.interactable)return;
         switch(state)
         {
             case lesson.controls:setState(lesson.signal);break;
-            case lesson.signal:setState(lesson.mapping);break;
+            case lesson.signal:setState(lesson.instructions);requestInstructionPage(false);break;
+            case lesson.instructions:requestInstructionPage(cloudAccount.instance.instructionsReady);break;
             case lesson.mapping:demoQuadrant=0;setState(lesson.demonstration);playSignal();break;
             case lesson.demonstration:if(demoQuadrant<3){demoQuadrant++;setState(lesson.demonstration);}else setState(lesson.octaves);playSignal();break;
             case lesson.octaves:manager.practiceRound(1);setState(lesson.correct);playSignal();break;

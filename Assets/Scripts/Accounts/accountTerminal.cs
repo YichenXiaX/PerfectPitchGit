@@ -89,7 +89,7 @@ public class accountTerminal : MonoBehaviour
         if(!account.signedIn)visitedTraining=false;else if(practice)visitedTraining=true;
         bool entryScene=SceneManager.GetActiveScene().name==cloudAccount.accountScene;
         ui.panel.GetComponent<UnityEngine.UI.Image>().color=(SceneManager.GetActiveScene().name==cloudAccount.playScene || practice)?Color.clear:new Color(7/255f,14/255f,26/255f,entryScene?.12f:.78f);
-        bool authenticated=account.signedIn && !account.authenticating;
+        bool authenticated=account.signedIn && !account.authenticating && account.usernameComplete;
         float canvasWidth=((RectTransform)ui.panel.transform).rect.width;
         bool wideEntry=entryScene && !authenticated && menuBackdrop.isWide(canvasWidth);
         panel.centerVertically=entryScene;
@@ -110,7 +110,7 @@ public class accountTerminal : MonoBehaviour
         consent.GetComponentInChildren<TMP_Text>().text=confirmingConsent?"Save run & review choice":"Research choice";
         privacy.text=!account.consentComplete?"Choose whether to join the research study before playing. Declining still allows play and saved scores.":account.profile.researchCollectionEnabled?"Progress and scores are saved. Research participation is enabled; training is excluded.":"Progress and scores are saved. Your gameplay is excluded from research recording.";
         ui.saveText.text=practice?"Training simulation":account.saveMessage;
-        ui.saveText.gameObject.SetActive(account.signedIn && !string.IsNullOrEmpty(ui.saveText.text));
+        ui.saveText.gameObject.SetActive(authenticated && !string.IsNullOrEmpty(ui.saveText.text));
         privacy.gameObject.SetActive(authenticated);
         ui.statusText.gameObject.SetActive(authenticated && !string.IsNullOrEmpty(ui.statusText.text) && ui.statusText.text!=ui.saveText.text);
         var verify=ui.loginPanel.transform.Find("verification") as RectTransform;

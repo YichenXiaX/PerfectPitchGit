@@ -5,6 +5,7 @@ public class cometBehavior : MonoBehaviour
     private float rotationSpeed; // Speed of rotation (randomized for each comet)
     private float fixedX; // store the spawn X
     public GameObject mothership;
+    public int quadrant { get; set; } = -1;
 
     void Start()
     {
@@ -24,9 +25,19 @@ public class cometBehavior : MonoBehaviour
         pos.y -= gameSettings.instance.getCurrentPreset().cometSpeed * Time.deltaTime;
         pos.x = fixedX; // no horizontal drift ever
         transform.position = pos;
+        alignToLane();
 
         // Rotate the comet circularly on its own center using the random speed
         transform.Rotate(0f, 0f, rotationSpeed * Time.deltaTime);
+    }
+
+    // Tutorial targets also use this while their normal downward movement is disabled.
+    public void alignToLane()
+    {
+        if (quadrant < 0 || gameManager.instance == null) return;
+        var position = transform.position;
+        position.x = gameManager.instance.getLaneX(quadrant);
+        transform.position = position;
     }
 
     private void OnTriggerEnter2D(Collider2D other)

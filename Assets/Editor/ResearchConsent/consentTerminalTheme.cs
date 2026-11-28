@@ -16,14 +16,14 @@ public static class consentTerminalTheme
         var before=ui.GetComponentsInChildren<TMP_Text>(true).ToDictionary(t=>t,t=>t.text);
         string bindings=EditorJsonUtility.ToJson(ui);
         var headings=new System.Collections.Generic.HashSet<string>();
-        foreach(var name in new[]{"adultConsent","childAssent","parentConsent"})
+        foreach(var name in new[]{"adultConsent","parentConsent"})
             foreach(var line in AssetDatabase.LoadAssetAtPath<TextAsset>("Assets/UI/ResearchConsent/"+name+".txt").text.Split('\n'))
                 if(line.StartsWith("### "))headings.Add(line.Substring(4).TrimEnd('\r'));
         signalTerminal.canvas(ui.GetComponent<Canvas>());
         ui.transform.Find("background").GetComponent<UnityEngine.UI.Image>().color=new Color(7/255f,14/255f,26/255f,.12f);
         ui.transform.Find("brandBar").gameObject.SetActive(false);
         ui.transform.Find("terminalMetadata").gameObject.SetActive(false);
-        foreach(var panel in new[]{ui.openingPanel,ui.adult.panel,ui.child.panel,ui.parent.panel})
+        foreach(var panel in new[]{ui.openingPanel,ui.adult.panel,ui.parent.panel})
         {
             var rect=(RectTransform)panel.transform;
             var oldWidth=panel.GetComponent<terminalPanelWidth>();if(oldWidth!=null)Object.DestroyImmediate(oldWidth);
@@ -67,13 +67,13 @@ public static class consentTerminalTheme
                 var label=toggle.GetComponentInChildren<TMP_Text>(true);signalTerminal.type(label,false,18);
                 label.alignment=TextAlignmentOptions.TopLeft;
                 toggle.graphic.color=signalTerminal.accent;toggle.targetGraphic.color=signalTerminal.ink;
-                if(toggle!=ui.adult.agreement && toggle!=ui.child.agreement && toggle!=ui.parent.agreement && toggle.graphic is UnityEngine.UI.Image dot)
+                if(toggle!=ui.adult.agreement && toggle!=ui.parent.agreement && toggle.graphic is UnityEngine.UI.Image dot)
                 {dot.sprite=AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");dot.type=UnityEngine.UI.Image.Type.Simple;}
             }
             var actions=panel.transform.Find("actions");
             foreach(var button in actions.GetComponentsInChildren<UnityEngine.UI.Button>(true))
             {
-                bool primary=button==ui.adult.continueButton || button==ui.child.continueButton || button==ui.parent.continueButton;
+                bool primary=button==ui.adult.continueButton || button==ui.parent.continueButton;
                 bool back=button.GetComponentInChildren<TMP_Text>(true).text=="Back";
                 signalTerminal.styleButton(button,primary?signalTerminal.actionStyle.primary:back?signalTerminal.actionStyle.quiet:signalTerminal.actionStyle.secondary);
                 var label=button.GetComponentInChildren<TMP_Text>(true);label.textWrappingMode=TextWrappingModes.NoWrap;

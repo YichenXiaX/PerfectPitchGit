@@ -1,7 +1,7 @@
 # Research data, schema 2
 
 The game still uses Firebase Auth and Firestore rules, without custom server
-functions. UI, scoring, audio scheduling, controls and gameplay rules are unchanged.
+functions. Research recording observes gameplay without driving it.
 Schema 1 records stay readable and are not rewritten. New sessions, trials and
 notes use schema 2; consent receipts and profiles keep their existing schema.
 
@@ -20,6 +20,33 @@ and `endReason` describe actual gameplay, using client UTC milliseconds. Server
 An abrupt closure can leave the end time/reason null; never infer them from
 `updatedAt`. Deliberately abandoned runs are ended but not counted as completed.
 
+## Instruction conditions
+
+`players/{firebaseUid}/study/instructions` stores one randomly assigned condition
+(`intuitive` or `deliberate`), `schemaVersion: 1`, server `assignedAt`, and
+`introSeenAt` (null until Continue is confirmed). Assignment is a 50:50 draw on
+the client, independent of Unity's gameplay random stream. A create precondition
+and Firestore rules lock the first saved choice; concurrent logins read the
+winning document. This is random assignment, not guaranteed equal group sizes
+or a server-controlled randomization service.
+
+New sessions include immutable `instructionGroup` and
+`instructionReminderInterval`. The latter is the effective number of completed
+normal-game trials between reminders, sampled when the run is created. Trial
+indexes start at zero: with interval N, a reminder follows trials N-1, 2N-1, etc.,
+provided the run continues. It follows the tone cloud and precedes the next
+trial's sound and reaction clock. Continue is required; reading time is not a
+trial response time. No reminder is shown after a lethal final trial.
+
+Older sessions omit these fields; do not infer instruction exposure for them
+from an account assignment created later. The study document is account setup
+data for both consenting and declining players. Detailed trial/note uploads
+remain consent-gated, and tutorial actions still do not upload research data.
+
+The matching backward-compatible Firestore rules were deployed on November 24,
+2026. The updated Unity client is local; the hosted player has not been rebuilt
+or replaced. Its older session format remains accepted.
+
 ## Trials and conditions
 
 Each consenting normal-game trial writes a `state: started` marker, then one
@@ -29,18 +56,28 @@ not a timeout, incorrect answer, zero reaction time or successful completion.
 The trial stores its level, correct quadrant, UTC start, chosen octave shift,
 and effective settings: control layout, mode, note count/duration/gap, permitted
 octaves, prediction window, comet delay/speed, round gap, advancement threshold
-and weapon interval. Octave shift is constant across this game's sequence, so
+and weapon activation interval. Charging-beam builds also store
+`backupWeapon: chargingBeam-v1`, `fullChargeSeconds` and `beamLength`. Earlier
+schema-2 records omit those fields and retain the old projectile behavior;
+do not pool the two weapon conditions without distinguishing them.
+Octave shift is constant across this game's sequence, so
 it is stored once per trial. `wasPaused` and `lostFocus` identify affected trials;
 `settingsChanged` reports settings differing at resolution from the start snapshot.
 These observations do not alter the game state or scoring.
 
-`firstDecision` and `secondDecision` contain the accepted shot's quadrant,
+`firstDecision` and `secondDecision` contain the accepted weapon action's quadrant,
 `atMs`, `mostRecentToneIndex` and `activeToneIndex`. An absent decision or active
 tone is **null**, not -1 or zero. Quadrants and tone indexes are zero-based.
-The second decision is specifically the first eligible fired shot following an
-explicit switch away from the initial wrong lane, during the existing pre-spawn
-window. Autofire in the initial lane and visually guided post-spawn recovery
-do not become second guesses. Later ticks cannot replace the first second guess.
+For `chargingBeam-v1`, the second decision is the first actual charge start
+following an explicit switch away from the initial wrong lane, during the
+existing pre-spawn window. It measures the start of a choice, not full charge
+or contact with the comet. Charging in the initial lane and visually guided
+post-spawn recovery do not become second guesses. Later charge starts cannot
+replace the original choice or its time. `secondGuessRevised` becomes true if
+another eligible charge starts in a different lane before spawn, including a
+return to the original wrong lane. It does not count revisions or measure hold
+duration. An absent flag in older data means unmeasured, not false. Older
+projectile records used the first eligible backup shot as their second decision.
 
 `predictionStatus` is `correct`, `wrong`, or `notAttempted`. `resolution` is
 `Predicted`, `Destroyed`, `Hit`, `RadiationDeath`, or `Interrupted`. Spawn and
@@ -55,7 +92,7 @@ clock: monotonic real elapsed milliseconds since trial start, excluding observed
 `timeScale == 0` pauses. Pause changes are observed on frames; timing is not
 sample accurate. The clock only records events and never drives the game.
 
-These are **software playback-request and accepted-shot times**, not measured
+These are **software playback-request and accepted weapon-action times**, not measured
 acoustic onset, raw key-down times, or EEG synchronization markers. An active
 tone means Unity's source reported playing, not proof the listener heard it.
 An unfocused/stalled frame and audio-device latency can affect measurements.
@@ -125,3 +162,58 @@ and successful declined-player progress saves. Those temporary live accounts and
 their test documents were removed. Existing player data was untouched.
 No new WebGL build was produced or browser persistence test performed for this
 change; the earlier browser release checks remain necessary.
+
+Charging-beam verification (2026-11-09): all 21 rules tests and 38 in-game
+research checks passed using the local Auth/Firestore emulators. The in-game
+test confirmed stored charge settings, the unchanged first second-decision
+time, the later-revision flag, one result after a lost acknowledgement and
+retry, declined-player exclusion, and tutorial exclusion. The compatible
+rules update was deployed to `comet-catcher`; old weapon records and existing
+accounts were not migrated or rewritten. The hosted game was not updated.
+
+Browser follow-up (2026-11-10): the emulator-only WebGL build saved a real
+normal-game trial with `chargingBeam-v1`, a 1-second full charge and 10.5-unit
+reach. Reading the database again after a complete tutorial replay still
+returned exactly one normal session and one trial; practice created no
+research records or extra game sessions. The fixture account was local only.
+
+## Readiness audit, November 24, 2026
+
+Fresh local verification passed 41 running-game research checks and all 29
+database-rule tests. These included consent exclusion, actual calibrated
+playback, charge-start second decisions, lost acknowledgements, durable retries,
+account switching and tutorial exclusion. The deployed rules matched the local
+rules during the read-only cloud inspection. No hosted build or rules were
+deployed in this audit.
+
+**Level-boundary fix:** gameplay now stops advancing at displayed Level 4
+(stored index 3), while correct predictions continue earning Aura. A shared
+client limit matches the existing database range of indexes 0–3. Stale starting
+settings are capped before any trial or checkpoint is created. Existing research
+records are not relabeled, and database validation is unchanged.
+
+Unanswered prediction windows now deduct 50 Aura once, just like a wrong first
+prediction. Recovery still awards 25–50 Aura and impact still deducts 100 Aura.
+A timeout remains `predictionStatus: notAttempted` with null decision fields;
+the penalty does not fabricate a wrong answer or a second guess. Paused game
+time does not advance the prediction deadline.
+
+Verification of this fix: 60 running-game checks passed against local Firebase
+emulators, including all four levels, play after the final streak, Level 4
+checkpoint/trial readback, stale starting settings, timeout pause/recovery,
+lost acknowledgements, duplicate protection, consent exclusion and tutorial
+exclusion. All 30 database-rule tests passed. No WebGL build, hosted release,
+database migration or rules deployment was made for this fix.
+
+The hierarchy supports a straightforward administrator-only JSON export plus
+flat sessions/trials/tones CSV files, but that exporter is not implemented.
+Retain path IDs, null decisions, schema and audio-profile identifiers, and keep
+identifying consent fields separate. The current constant gameVersion remains
+0.1.0 across releases; meaningful release identification is also needed before
+pooling study data. Browser/device labels are not explicitly recorded.
+
+The live project still has billing disabled and default automatic indexes.
+Capacity estimates must include index storage, not only JSON payload size, and
+count each note as a document write. Daily operation limits reset; accumulated
+storage does not. Review unnecessary indexes before scaling collection. No
+index configuration or research fields were changed in this audit.

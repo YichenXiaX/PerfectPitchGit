@@ -71,12 +71,13 @@ public class accountUi : MonoBehaviour
         bool showing = !inGame || opened || !account.signedIn;
         isBlocking = showing;
         panel.SetActive(showing);
-        loginPanel.SetActive(!account.signedIn || account.authenticating);
-        dashboardPanel.SetActive(account.signedIn && !account.authenticating);
+        bool ready = account.signedIn && !account.authenticating && account.usernameComplete;
+        loginPanel.SetActive(!ready);
+        dashboardPanel.SetActive(ready);
         compactBar.SetActive(inGame && !showing);
         closeButton.gameObject.SetActive(inGame && account.signedIn);
         logoutButton.gameObject.SetActive(account.signedIn);
-        playButton.gameObject.SetActive(account.signedIn && (!inGame || SceneManager.GetActiveScene().name == cloudAccount.tutorialScene || inConsent));
+        playButton.gameObject.SetActive(ready && (!inGame || SceneManager.GetActiveScene().name == cloudAccount.tutorialScene || inConsent));
         closeButton.GetComponentInChildren<TMP_Text>().text = inConsent ? "Return to consent" : SceneManager.GetActiveScene().name == cloudAccount.tutorialScene ? "Return to training" : "Return to game";
         playButton.GetComponentInChildren<TMP_Text>().text = inConsent ? "Back to account" : SceneManager.GetActiveScene().name == cloudAccount.tutorialScene ? "Exit training" : !account.consentComplete ? "Research choice" : (account.tutorialComplete ? "Enter game" : "Start flight training");
         statusText.text = account.message;

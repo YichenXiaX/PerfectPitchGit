@@ -9,22 +9,28 @@ using UnityEngine.SceneManagement;
 public partial class cloudAccount : MonoBehaviour
 {
     public static cloudAccount instance { get; private set; }
-    public const string gameVersion = "0.1.0";
+    // Use the player version so saved sessions always identify the build that produced them.
+    public static string gameVersion => Application.version;
     public const string accountScene = "account";
     public const string playScene = "SampleScene";
     public const string tutorialScene = "flightTraining";
     public const string consentScene = "researchConsent";
     public const int tutorialVersion = 1;
+    public bool usernameComplete => usernamePolicy.error(profile.nickname) == "" &&
+        profile.usernameKey == usernamePolicy.key(profile.nickname);
     public bool tutorialComplete => profile.tutorialVersion >= tutorialVersion;
     public bool consentComplete => profile.consentVersion == researchConsentState.formVersion &&
         (profile.consentStatus == "adultAgreed" || profile.consentStatus == "childAndParentAgreed" || profile.consentStatus == "declined");
     [Serializable] private class tokenResponse { public string access_token, refresh_token; public int expires_in; }
     [Serializable] public class progressRecord { public long bestScore; public int highestLevel; public int sessionsPlayed; public int sessionsCompleted; }
     [Serializable] public class profileRecord {
-        public string nickname; public int tutorialVersion;
+        public string nickname, usernameKey; public int tutorialVersion;
         public string consentVersion, consentStatus, consentReceiptId; public bool researchCollectionEnabled;
     }
-    [Serializable] public class startRecord { public string sessionId; public string gameVersion; public string mode; }
+    [Serializable] public class startRecord {
+        public string sessionId; public string gameVersion; public string mode;
+        public string instructionGroup; public int instructionReminderInterval;
+    }
     [Serializable] public class checkpoint
     {
         public string sessionId; public int revision; public int score; public int highestLevel;
@@ -179,8 +185,10 @@ public partial class cloudAccount : MonoBehaviour
     public void requestStart(Action begin)
     {
         if (!signedIn) { setMessage("Log in before playing."); return; }
+        if (!usernameComplete) { enterPlay(); return; }
         if (!consentComplete) { setMessage("Choose whether to participate in research before playing."); enterPlay(); return; }
         if (!tutorialComplete || SceneManager.GetActiveScene().name == tutorialScene) { setMessage("Finish flight training before starting a run."); return; }
+        if (!instructionIntroSeen) { setMessage("Read your instructions before starting a run."); return; }
         if (!busy) StartCoroutine(startRun(begin));
     }
     private IEnumerator startRun(Action begin)
@@ -191,12 +199,16 @@ public partial class cloudAccount : MonoBehaviour
         if (hasPendingSave) { busy = false; setMessage("Finish saving the previous run before playing again. " + saveMessage); yield break; }
         if (pendingStart == null) pendingStart = new startRecord {
             sessionId = Guid.NewGuid().ToString(), gameVersion = gameVersion,
-            mode = gameSettings.instance != null && gameSettings.instance.isCustomMode ? "custom" : "standard" };
+            mode = gameSettings.instance != null && gameSettings.instance.isCustomMode ? "custom" : "standard",
+            instructionGroup = instructions.group,
+            instructionReminderInterval = Math.Max(1, gameManager.instance.instructionReminderInterval) };
         response result = null;
         yield return api("sessions", "POST", JsonUtility.ToJson(pendingStart), r => result = r);
         if (result.ok)
         {
-            activeSessionId = pendingStart.sessionId; pendingStart = null;
+            activeSessionId = pendingStart.sessionId;
+            activeInstructionReminderInterval = pendingStart.instructionReminderInterval;
+            pendingStart = null;
             ownerId = userId; revision = 0; highestLevel = 0; finished = false;
             runStartedAt=runEndedAt=0; runEndReason=null; runConsentReceipt=profile.consentReceiptId;
             researchAllowedForRun = consentComplete && profile.researchCollectionEnabled;
@@ -213,7 +225,7 @@ public partial class cloudAccount : MonoBehaviour
         if (activeSessionId == null || ownerId != userId || finished) return;
         var manager = gameManager.instance;
         if (manager == null || manager.isPractice || manager.getSessionData() == null) return;
-        highestLevel = Math.Max(highestLevel, Mathf.Clamp(gameSettings.instance.level, 0, 3));
+        highestLevel = Math.Max(highestLevel, Mathf.Clamp(gameSettings.instance.level, 0, gameSettings.maxLevelIndex));
         latest = new checkpoint {
             sessionId = activeSessionId, score = Mathf.RoundToInt(Mathf.Clamp(manager.aura, -1e9f, 1e9f)),
             highestLevel = highestLevel, elapsedSeconds = (int)Math.Min(86400, Time.realtimeSinceStartupAsDouble - startedAt),
@@ -227,15 +239,23 @@ public partial class cloudAccount : MonoBehaviour
     public void enterPlay()
     {
         if(!signedIn || busy || hasPendingSave) return;
+        if (!usernameComplete)
+        {
+            setMessage("Choose a username to continue.");
+            if (SceneManager.GetActiveScene().name != accountScene) SceneManager.LoadScene(accountScene);
+            return;
+        }
         Time.timeScale=1;
         SceneManager.LoadScene(!consentComplete ? consentScene : tutorialComplete ? playScene : tutorialScene);
     }
     public void requestTutorial()
     {
+        if (!usernameComplete) { enterPlay(); return; }
         if(signedIn && !busy) StartCoroutine(leaveForOnboarding(consentComplete ? tutorialScene : consentScene));
     }
     public void requestConsent()
     {
+        if (!usernameComplete) { enterPlay(); return; }
         if(signedIn && !busy) StartCoroutine(leaveForOnboarding(consentScene));
     }
     private IEnumerator leaveForOnboarding(string destination)
@@ -255,7 +275,9 @@ public partial class cloudAccount : MonoBehaviour
     }
     public void saveConsent(consentSubmission submission, Action<bool> done)
     {
-        if (!signedIn || busy || activeSessionId != null) { setMessage("Return to Account before changing your research choice."); done(false); return; }
+        if (!signedIn || !usernameComplete || busy || activeSessionId != null) { setMessage("Return to Account before changing your research choice."); done(false); return; }
+        string error = submission.validationError();
+        if (error != "") { setMessage(error); done(false); return; }
         StartCoroutine(saveConsentRoutine(JsonUtility.ToJson(submission), submission.requestId, submission.decision, done));
     }
     private IEnumerator saveConsentRoutine(string json, string requestId, string decision, Action<bool> done)
@@ -344,6 +366,7 @@ public partial class cloudAccount : MonoBehaviour
         pendingStart = null; pending = latest = null;
         researchQueue.Clear();researchAllowedForRun=false;
         progress = new progressRecord(); profile = new profileRecord(); finished = false;
+        instructions = new instructionRecord();
         researchConsentState.reset();
         busy = false; Time.timeScale = 1;
         if (gameSettings.instance != null) Destroy(gameSettings.instance.gameObject);

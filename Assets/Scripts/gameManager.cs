@@ -19,15 +19,18 @@ public class gameManager : MonoBehaviour
     public GameObject mothership;
     public toneCloudPlayer toneCloud;   // assign in Inspector
     public float cloudDuration = 2f;    // how long the cloud plays between loops
+    [Header("Study instructions")]
+    [Tooltip("Show the assigned reminder after every N completed gameplay trials. Applies to the next run; tutorial trials are excluded.")]
+    [Min(1)] public int instructionReminderInterval = 1;
     //public auraHud auraHud;
     //auraHud hud = FindObjectOfType<auraHud>();
 
     // --- Aura tuning constants ---
-    private const float predictionAuraK = 5000f;
-    private const float cometDestroyAuraK = 500f;
-    private const float wrongPredictionPenalty = 2000f;
-    private const float missedShotPenalty = 300f;
-    private const float cometHitPenalty = 2000f;
+    private const float predictionAuraBase = 300f;
+    private const float cometDestroyAuraBase = 50f;
+    private const float auraRewardWindow = 3f;
+    private const float wrongPredictionPenalty = 50f;
+    private const float cometHitPenalty = 100f;
 
 
     // --- Public read-only state ---
@@ -36,6 +39,7 @@ public class gameManager : MonoBehaviour
     public float aura { get; private set; }
     public int consecutiveCorrectPredictions { get; private set; }
     public bool isGameActive { get; private set; }
+    public GameObject activeComet { get; private set; }
     public bool isPractice => gameObject.scene.name == cloudAccount.tutorialScene;
     public bool practiceInputEnabled { get; set; }
     public event Action<int> onPredictionMiss;
@@ -111,11 +115,13 @@ public class gameManager : MonoBehaviour
     private IEnumerator startAfterAudioLoads()
     {
         yield return frequencyManager.waitForRecordings();
-        audioStartPending = false;
-        if (isGameActive || cloudAccount.instance == null || cloudAccount.instance.busy) yield break;
-        if (!frequencyManager.tryPrepareLoudness()) yield break;
-        var launch = FindFirstObjectByType<launchSequence>();
+        if (isGameActive || cloudAccount.instance == null || cloudAccount.instance.busy || !frequencyManager.tryPrepareLoudness())
+        { audioStartPending = false; yield break; }
         var account = cloudAccount.instance;
+        if (account.signedIn && account.consentComplete && account.tutorialComplete)
+            yield return studyInstructions.prepareRun(this);
+        audioStartPending = false;
+        var launch = FindFirstObjectByType<launchSequence>();
         if (launch != null && account.signedIn && account.consentComplete && account.tutorialComplete)
             launch.requestLaunch(account.requestStart, beginGame);
         else
@@ -129,6 +135,8 @@ public class gameManager : MonoBehaviour
 
         Time.timeScale = 1f;
         var settings = gameSettings.instance;
+        // Clamp before the first trial and checkpoint, including stale settings.
+        settings.level = Mathf.Clamp(settings.level, 0, gameSettings.maxLevelIndex);
         currentHealth = settings.maxHealth;
         //healthBar.instance.initialize(currentHealth);
 
@@ -191,7 +199,7 @@ public class gameManager : MonoBehaviour
             isSecondGuessWindow = false;
             secondGuessQuadrant = -1;
             secondGuessRecorded = false;
-        predictionPenaltyApplied = false;
+            predictionPenaltyApplied = false;
 
 
             logDiagnostic($"[Round {roundIndex + 1}] Q{currentQuadrant + 1} | Level {gameSettings.instance.level}");
@@ -225,6 +233,7 @@ public class gameManager : MonoBehaviour
                 yield return new WaitForSeconds(cloudDuration + preset.pauseBetweenRounds);
 
                 roundIndex++;
+                yield return remindBetweenTrials();
                 continue;
             }
 
@@ -233,6 +242,7 @@ public class gameManager : MonoBehaviour
             {
                 // Timed out with no input at all
                 roundState = roundStateType.cometActive;
+                applyPredictionPenalty();
                 //frequencyManager.stopSequence();
                 consecutiveCorrectPredictions = 0;  
                 updateXpProgress(); //�� reset bar when player didn't even try
@@ -257,7 +267,16 @@ public class gameManager : MonoBehaviour
             toneCloud.playToneCloud(cloudDuration);
             yield return new WaitForSeconds(cloudDuration + preset.pauseBetweenRounds);
             roundIndex++;
+            yield return remindBetweenTrials();
         }
+    }
+
+    private IEnumerator remindBetweenTrials()
+    {
+        // The tone cloud has finished and the next trial's clock has not started.
+        if (!isPractice && isGameActive && currentHealth > 0 &&
+            studyInstructions.reminderDue(roundIndex, cloudAccount.instance.activeInstructionReminderInterval))
+            yield return studyInstructions.showReminder(this);
     }
 
     // ------------------------------------------------------------------
@@ -283,19 +302,15 @@ public class gameManager : MonoBehaviour
             roundState = roundStateType.resolved;
 
 
-            // --- Aura: big speed-based gain ---
-            float auraGain = predictionAuraK / Mathf.Max(decisionTime, 0.01f);
+            // First predictions earn 150-300 Aura, measured from round start.
+            float auraGain = calculateAuraReward(predictionAuraBase, decisionTime);
             aura += auraGain;
             onAuraChanged?.Invoke(auraGain);
             logDiagnostic($"[Aura] Correct prediction in {decisionTime:F2}s �� +{auraGain:F0} | Aura: {aura:F0}");
 
-            //auraHud.spawnFloatingText(50);
-
             updateXpProgress();
 
             playerController.fancyShot();
-
-            //hud.AddAura(5000);
 
             logDiagnostic($"[Round {roundIndex + 1}] CORRECT prediction Q{quadrant + 1} " +
                       $"in {decisionTime:F2}s �� Streak: {consecutiveCorrectPredictions}");
@@ -308,13 +323,8 @@ public class gameManager : MonoBehaviour
             consecutiveCorrectPredictions = 0;
             roundState = roundStateType.cometActive;
 
-            // --- Aura
-            //aura -= wrongPredictionPenalty;
-            //onAuraChanged?.Invoke(-wrongPredictionPenalty);
-            //logDiagnostic($"[Aura] Wrong prediction �� -{wrongPredictionPenalty} | Aura: {aura:F0}");
-
-
             playerController.failedPredictionShot();
+            applyPredictionPenalty();
             //frequencyManager.stopSequence();
 
             updateXpProgress();
@@ -330,7 +340,20 @@ public class gameManager : MonoBehaviour
 
 
 
-    /// The player destroyed the comet with backup ammo.
+    // Only the beam contacting this round's live comet may award a recovery.
+    public void interceptComet(GameObject comet)
+    {
+        if (!isGameActive || Time.timeScale <= 0 || roundState != roundStateType.cometActive) return;
+        if (comet == null || comet != activeComet || !comet.activeInHierarchy) return;
+
+        activeComet = null;
+        comet.GetComponent<radioactiveDamage>()?.stopDamage();
+        comet.SetActive(false);
+        Destroy(comet);
+        onCometDestroyedByPlayer();
+    }
+
+    /// The player destroyed the comet with the charging beam.
     public void onCometDestroyedByPlayer()
     {
         if (roundState != roundStateType.cometActive) return;
@@ -341,9 +364,10 @@ public class gameManager : MonoBehaviour
         frequencyManager.stopSequence(); //stops the sequence
 
 
-        // --- Aura: small speed-based gain from comet spawn ---
+        // Backup interceptions earn 25-50 Aura for limiting comet exposure.
+        // A beam charged before spawn can earn the maximum, never more.
         float cometReactionTime = Time.time - cometSpawnTime;
-        float auraGain = cometDestroyAuraK / Mathf.Max(cometReactionTime, 0.01f);
+        float auraGain = calculateAuraReward(cometDestroyAuraBase, cometReactionTime);
         aura += auraGain;
         onAuraChanged?.Invoke(auraGain);
         logDiagnostic($"[Aura] Comet destroyed in {cometReactionTime:F2}s �� +{auraGain:F0} | Aura: {aura:F0}");
@@ -386,53 +410,26 @@ public class gameManager : MonoBehaviour
         }
     }
 
-    public void onPlayerFailedPrediction() //called only by failedPredictionBullet
+    private void applyPredictionPenalty()
     {
-        if (predictionPenaltyApplied || predictedQuadrant < 0 || predictedQuadrant == currentQuadrant) return;
+        // A wrong answer and an unanswered round cost the same, once per round.
+        // A timeout keeps its absent prediction; do not invent a research response.
+        if (predictionPenaltyApplied || predictedQuadrant == currentQuadrant) return;
         predictionPenaltyApplied=true;
         aura -= wrongPredictionPenalty;
         onAuraChanged?.Invoke(-wrongPredictionPenalty);
-        logDiagnostic($"[Aura] Missed shot �� -{missedShotPenalty} | Aura: {aura:F0}");
+        string reason = predictedQuadrant < 0 ? "Prediction timed out" : "Wrong prediction";
+        logDiagnostic($"[Aura] {reason}: -{wrongPredictionPenalty} | Aura: {aura:F0}");
     }
 
-
-    public void onPlayerMissedShot() //called by regular bullets (not the failed prediction one)
+    private static float calculateAuraReward(float baseReward, float reactionTime)
     {
-
-
-
-        //case 1: pass the catcher, correct quadrant, comet still alive
-
-
-        //case 2: don't pass catcher, actual miss
-
-            //case i: wrong prediction -> wrongPredictionPenalty
-
-            //case ii: miss comet -> missedShotPenalty
-
-
-        if(roundState == roundStateType.cometActive && currentQuadrant == playerController.getPlayerQuadrant())
-        {
-            return;  //could still hit the comet, so ignore the hit
-        }
-        else //apply missed shot penalty
-        {
-            aura -= missedShotPenalty;
-            onAuraChanged?.Invoke(-missedShotPenalty);
-            consecutiveCorrectPredictions = 0;
-            updateXpProgress();
-            logDiagnostic($"[Aura] Missed shot �� -{missedShotPenalty} | Aura: {aura:F0}");
-        }
-
-
-
-
-
-        //if (roundState != roundStateType.cometActive) return;
-        //if (roundState == roundStateType.prediction) return;
-
-
+        // Start at the base reward, then decrease to half over three seconds.
+        // Clamping keeps instant interceptions and long delays within that range.
+        float elapsed = Mathf.Clamp01(reactionTime / auraRewardWindow);
+        return Mathf.Lerp(baseReward, baseReward * .5f, elapsed);
     }
+
 
     // ------------------------------------------------------------------
     //  Internals
@@ -469,7 +466,6 @@ public class gameManager : MonoBehaviour
         isSecondGuessWindow = true;
         secondGuessQuadrant = -1;
         secondGuessRecorded = false;
-        predictionPenaltyApplied = false;
 
         yield return new WaitForSeconds(isPractice ? .7f : gameSettings.instance.getCurrentPreset().cometSpawnDelay);
 
@@ -482,7 +478,16 @@ public class gameManager : MonoBehaviour
 
     public void onSecondGuess(int quadrant)
     {
-        if (!isGameActive || Time.timeScale <= 0 || !isSecondGuessWindow || secondGuessRecorded || predictedQuadrant < 0 || quadrant == predictedQuadrant || quadrant < 0 || quadrant > 3) return;
+        if (!isGameActive || Time.timeScale <= 0 || !isSecondGuessWindow || predictedQuadrant < 0 || quadrant < 0 || quadrant > 3) return;
+
+        if (secondGuessRecorded)
+        {
+            // Preserve the first choice, but identify later changes before reveal.
+            // A lane sweep must not look like a single committed research response.
+            if (quadrant != secondGuessQuadrant) research?.reviseSecondGuess();
+            return;
+        }
+        if (quadrant == predictedQuadrant) return;
 
         secondGuessQuadrant = quadrant;
         secondGuessRecorded = true;
@@ -493,13 +498,17 @@ public class gameManager : MonoBehaviour
         logDiagnostic($"[Round {roundIndex + 1}] Second guess: Q{quadrant + 1} �� " +
                   $"{(correct ? "CORRECT" : "WRONG")} (actual Q{currentQuadrant + 1})");
 
-        // TODO: record secondGuessQuadrant and correct into your sequenceResult / session data
-        // e.g. you could add fields to sequenceResult like:
-        //   public int secondGuessQuadrant;
-        //   public bool secondGuessCorrect;
-        // and write them in recordResult or at comet resolution time
+        // The existing result and research recorder retain the original prediction.
     }
 
+
+    // Ship and targets share the current viewport, including after a window resize.
+    public float getLaneX(int quadrant)
+    {
+        var camera = Camera.main;
+        float unitWidth = camera.orthographicSize * 2 * camera.aspect / 8;
+        return unitWidth * (-3 + quadrant * 2);
+    }
 
     private void spawnComet(int quadrant)
     {
@@ -507,15 +516,12 @@ public class gameManager : MonoBehaviour
 
         cometSpawnTime = Time.time; //log down comet spawning time for scoring
 
-        float worldHeight = Camera.main.orthographicSize * 2;
-        float worldWidth = worldHeight * Camera.main.aspect;
-        float unitWidth = worldWidth / 8;
-
-        // Same x mapping as playerController: quadrant 0 = -3, 1 = -1, 2 = 1, 3 = 3
-        float x = unitWidth * (-3 + quadrant * 2);
+        float x = getLaneX(quadrant);
 
         Vector3 spawnPos = new Vector3(x, gameSettings.instance.cometSpawnY, 0f);
         var cometInstance = Instantiate(gameSettings.instance.cometPrefabs[quadrant], spawnPos, Quaternion.identity);
+        cometInstance.GetComponent<cometBehavior>().quadrant = quadrant;
+        activeComet = cometInstance;
         research?.spawned();
 
         var radioDamage = cometInstance.GetComponent<radioactiveDamage>();
@@ -570,6 +576,9 @@ public class gameManager : MonoBehaviour
     //advance level
     private void checkLevelAdvancement()
     {
+        // Keep playing and earning Aura at Level 4 without creating a Level 5 trial.
+        if (gameSettings.instance.level >= gameSettings.maxLevelIndex) return;
+
         if (!gameSettings.instance.isCustomMode) { //only advance if not in custom mode
             var preset = gameSettings.instance.getCurrentPreset();
 
@@ -599,6 +608,8 @@ public class gameManager : MonoBehaviour
     private void stopRoundActivity()
     {
         StopAllCoroutines();
+        studyInstructions.close(this);
+        playerController.clearHeldInput(false);
 
         if (frequencyManager != null)
         {
@@ -683,19 +694,7 @@ public class gameManager : MonoBehaviour
             go.SetActive(false);
             Destroy(go);
         }
-
-        foreach (var bullet in FindObjectsByType<bulletBehavior>(FindObjectsSortMode.None))
-        {
-            bullet.gameObject.SetActive(false);
-            Destroy(bullet.gameObject);
-        }
-
-        foreach (var bullet in FindObjectsByType<failedPredictionBullet>(FindObjectsSortMode.None))
-        {
-            bullet.gameObject.SetActive(false);
-            Destroy(bullet.gameObject);
-        }
-
+        activeComet = null;
         // --- Reset gameSettings level ---
         if (!gameSettings.instance.isCustomMode)
             gameSettings.instance.level = 0;
@@ -773,9 +772,9 @@ public class gameManager : MonoBehaviour
     public void clearPracticeHazards()
     {
         if(!isPractice) return;
+        playerController.clearHeldInput(true);
+        activeComet = null;
         foreach(var item in FindObjectsByType<cometBehavior>(FindObjectsSortMode.None)) {item.gameObject.SetActive(false);Destroy(item.gameObject);}
-        foreach(var item in FindObjectsByType<bulletBehavior>(FindObjectsSortMode.None)) {item.gameObject.SetActive(false);Destroy(item.gameObject);}
-        foreach(var item in FindObjectsByType<failedPredictionBullet>(FindObjectsSortMode.None)) {item.gameObject.SetActive(false);Destroy(item.gameObject);}
     }
     private void OnDestroy() { if(instance==this) instance=null; }
     public gameSessionData getSessionData() => sessionData;

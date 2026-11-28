@@ -59,7 +59,7 @@ public static class researchConsentDarkTheme
         line.pivot=new Vector2(.5f,0);line.sizeDelta=new Vector2(0,1);line.anchoredPosition=Vector2.zero;
         paint(line,null,hex("#303335"),false);
 
-        foreach(var f in new[]{ui.child,ui.parent,ui.adult}) form(f);
+        foreach(var f in new[]{ui.parent,ui.adult}) form(f);
         opening(ui);
         EditorUtility.SetDirty(ui);
         EditorSceneManager.MarkSceneDirty(ui.gameObject.scene);

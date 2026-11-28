@@ -6,13 +6,50 @@ Admin SDK dependency in the game, or billing requirement introduced by this code
 
 ## Current status
 
+On November 13, all pre-release Firestore test records were cleared (660 documents).
+The three existing Firebase Authentication accounts were preserved. They now choose
+a unique username, complete the current consent form and finish training on their
+next entry. Old local test outboxes are discarded when the reset account has no
+username or consent receipt.
+
+The two supplied PDFs replace the earlier adult/child/guardian forms: adult consent
+and parental consent including parent-confirmed child assent. The approved wording
+is retained, including the schedule and UChicago storage wording. The schedule
+remains text only; actual storage remains Firebase. The current form identifier is
+`2026-11-13`; no migration of earlier test acceptances is required.
+
+Adult consent requires a full name, valid date, participation agreement and an
+explicit Yes/No reminder choice. Yes requires a preferred phone number. Parental
+consent requires the child's name, both guardian printed names, typed signatures
+matching those names, dates, parental permission and child-assent confirmation.
+Optional follow-up Yes requires an email or phone number; leaving it unanswered
+does not grant contact permission. Future-study permission
+is separate, optional and unchecked; its repeated parental checkbox stays in sync.
+Declining sends none of the partially entered identifying details.
+
+Verification for this update: 26 rules tests, 63 Unity integration checks, and
+24 live Firebase checks passed. Rendered forms were checked at 1280x720 and 800x600.
+Temporary live fixtures were deleted; the final database is empty and the original
+three Auth accounts are unchanged. The displayed form text matches the supplied PDFs
+apart from document layout and interactive controls.
+
+These changes are implemented in Unity and the updated Firestore rules are deployed.
+The hosted client still needs a new WebGL build. Old hosted builds use the retired
+profile/consent format and cannot submit new records under these rules.
+
+The earlier pending client update lowers weapon/impact sound effects by 12 dB
+without changing calibrated notes. Tone clouds now use a complete generated
+AudioClip because WebGL does not support OnAudioFilterRead. Editor PCM/output,
+pause/resume, stop and replay checks passed. No new WebGL build was made in this
+pass; check tone-cloud playback and the audio balance in the next browser build.
+
 The client is connected to live project `comet-catcher`. Its default Firestore
 database is Standard/Native in Iowa (`us-central1`), with reviewed rules and indexes
 deployed. Billing is disabled. `Assets/Resources/firebaseConfig.json` contains
 only the public project ID and API key. The old provider code is removed. The
 owner chose new Firebase accounts; old Supabase accounts/data stay untouched.
 
-The screens, consent wording, tutorial lessons, gameplay, and Aura HUD are reused.
+The existing UI style, tutorial lessons, gameplay, and Aura HUD are retained.
 Unity talks to Firebase's REST APIs because the native Firebase Unity SDK does
 not support WebGL. Tokens and passwords are never logged. Login tokens stay in
 memory; reopening the game requires login again. This does not resume a partially
@@ -22,13 +59,15 @@ played run. Saved scores and completed onboarding are loaded from the database.
 
 | Location | Purpose |
 | --- | --- |
-| `players/{uid}` | Nickname, current consent receipt, tutorial version/completion |
+| `players/{uid}` | Username/display spelling, canonical username key, current consent receipt, tutorial version/completion |
+| `usernames/{lowercaseName}` | Immutable availability reservation; contains only `reserved: true`, no account identifier |
 | `players/{uid}/consents/{requestId}` | Immutable approved-form decision/details and server timestamp |
 | `players/{uid}/sessions/{sessionId}` | Run summary, ordered checkpoints, completion flag |
 | `.../sessions/{sessionId}/trials/{roundIndex}` | Consent-gated sequence result and audio metadata |
 | `.../trials/{roundIndex}/notes/{index}` | Exact requested frequency and playback settings for one note |
 
-Only a verified email/password account can access its own records. All other
+Only a verified email/password account can access its own player records. Verified
+players may check a single username reservation; listing names is denied. All other
 client access is denied. Firebase UIDs are pseudonymous participant identifiers,
 not anonymous identities: administrators with Auth access can associate them
 with email accounts. Consent names/contact details are stored only in receipts;
@@ -38,7 +77,15 @@ Declining still permits ordinary session summaries and progress. Research writes
 must refer to a session created under the **current** accepted consent receipt.
 Changing consent immediately prevents uploads from older sessions, even after
 agreeing again. Existing historical records are not automatically deleted.
-The child/parent agreement and follow-up conditions mirror the current form.
+The parental permission, child-assent confirmation and contact conditions mirror the current form.
+
+Usernames contain 3–20 ASCII letters, digits or underscores and start with a letter.
+Uniqueness is case-insensitive. The reservation and profile assignment are one atomic
+commit enforced by rules, so simultaneous claims have one winner. The client confirms
+the saved name before advancing. A failed request keeps the entered value; a retry
+after a lost acknowledgement confirms the existing claim. Name changes are not part
+of this UI. Usernames should not be used as participant IDs; the account UID remains
+the stable record owner.
 
 Consent receipt creation and the current-choice pointer are one atomic commit.
 Each run has one stable UUID. Checkpoints increment a revision and use Firestore
@@ -70,9 +117,9 @@ npm test
 
 The tests use only `demo-comet-catcher` and loopback emulator addresses. They
 exercise requests carrying end-user tokens, not privileged database writes.
-The first suite passed 13 tests covering ownership, verified email, consent,
-child/parent conditions, tutorial gates, declined-player saves, ordered
-checkpoints, immutable retries, schema validation, and a 64-note atomic trial.
+The suite currently passes 26 tests covering ownership, verified email, both forms,
+required fields, atomic username reservation/races, tutorial gates, declined-player
+saves, safe retries, research timing, and note validation.
 
 For the Unity integration check, start both emulators:
 
@@ -88,7 +135,7 @@ changes, and tutorial replay. Email delivery uses the emulator mailbox;
 this does not prove delivery to a real inbox. Tutorial persistence is tested
 directly here, not a new rehearsal of every physical tutorial lesson.
 
-## Live verification and updates
+## Earlier migration verification and updates
 
 Two temporary live accounts exercised the deployed rules with end-user ID
 tokens: own consent/training/session/trial/note writes succeeded; anonymous and
@@ -178,7 +225,48 @@ local browser tutorial/gameplay/replay journey passed. That local journey used
 emulators; it does not establish a hosted production-backend run. See the
 calibration README for measurement results and their limits.
 
-### Hosted release verification — 2026-11-09
+### Live release verification — 2026-11-14
+
+The latest non-development WebGL build is live at
+[comet-catcher.web.app](https://comet-catcher.web.app). Hosting version
+`f79cec3fcc8df2e3` was tested on `release-candidate`, then promoted unchanged to
+`live` on November 14 at 19:08 UTC. It includes the November 13 adult and parental
+consent forms, unique usernames, and the current charging-beam gameplay. The
+preview now serves this version too, with an expiry of November 21 at 18:53 UTC.
+
+Verified in an automated Chromium browser against real Firebase services:
+
+- Login, new username reservation, and rejection of an already-taken name with
+  different capitalization. Returning login preserved the name and saved progress.
+- Both rendered consent forms, required names/signatures and conditional contact
+  fields, server confirmation, and transition into the mandatory tutorial.
+- A consent commit succeeded on the server while its response was deliberately
+  dropped. The form retained its inputs; retry confirmed the same receipt, with
+  exactly one consent record. Parental names, both signatures, dates, assent and
+  optional contact choices were also checked in the saved record.
+- Actual tutorial keyboard inputs, charging-beam recovery, impact, Replay and final
+  assessment. Tutorial completion remained zero until Enter game and no practice
+  sessions or research records were uploaded.
+- A consenting run saved score 142, two trials and 18 notes. Refresh and returning
+  login preserved the exact records without duplicates. After changing the choice
+  to declined, a second completed run saved progress with zero trials and notes.
+- The permanent live URL loaded the tested build and restored that same account's
+  username, score, completed runs and consent status. HTTPS, MIME types, immutable
+  hashed-asset caching, uncached HTML and the reserved email-action route passed.
+
+The two isolated test accounts and their 29 documents were removed afterward.
+Existing account fingerprints and document counts matched the pre-test audit.
+No gameplay/UI source or scene changes were made for this release; the Editor
+returned to the saved account scene. The build succeeded with zero errors and
+three existing warnings (one unused calibration field and two URP shader warnings).
+
+These tests used administrator-verified test accounts; signup email delivery was
+not repeated. No uncaught browser exception or calibration startup failure was
+observed. Expected missing-document probes returned 404, and the intentional
+lost-response test produced its expected error. This pass does not establish
+Firefox/Safari compatibility or a new human listening/loudness validation.
+
+### Earlier preview verification — 2026-11-09
 
 The separate hosted test used the real Firebase backend and the non-development
 release, with no emulator or diagnostic scripting defines. The temporary preview

@@ -18,6 +18,8 @@ public class researchTrialSettings
     public int[] allowedOctaveShifts;
     public float noteDuration, pauseBetweenNotes, predictionWindow, cometSpawnDelay;
     public float pauseBetweenRounds, cometSpeed, shotInterval;
+    public string backupWeapon;
+    public float fullChargeSeconds, beamLength;
 }
 
 [Serializable]
@@ -33,5 +35,6 @@ public class researchTrialRecord
     public double? cometSpawnedAtMs, resolvedAtMs;
     public string predictionStatus = "notAttempted", resolution, interruptionReason;
     public bool wasPaused, lostFocus, settingsChanged;
+    public bool secondGuessRevised;
     public audioLoudnessRecord audioLoudness;
 }

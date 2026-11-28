@@ -44,8 +44,7 @@ public static class terminalVisualChecks
         var ui=UnityEngine.Object.FindFirstObjectByType<researchConsentUi>();
         size(1280,720);ui.showOpening();yield return screen("consent-opening-1280");
         ui.showAdult();yield return screen("consent-adult-top-1280");ui.adult.scroll.verticalNormalizedPosition=0;yield return screen("consent-adult-fields-1280");
-        ui.showChild();yield return screen("consent-child-top-1280");ui.child.scroll.verticalNormalizedPosition=0;yield return screen("consent-child-fields-1280");
-        ui.child.agreement.isOn=true;ui.continueChild();yield return screen("consent-parent-top-1280");ui.parent.scroll.verticalNormalizedPosition=0;yield return screen("consent-parent-fields-1280");
+        ui.showParent();yield return screen("consent-parent-top-1280");ui.parent.scroll.verticalNormalizedPosition=0;yield return screen("consent-parent-fields-1280");
         size(800,600);ui.showAdult();yield return screen("consent-adult-top-800");ui.adult.scroll.verticalNormalizedPosition=0;yield return screen("consent-adult-fields-800");
         size(1280,720);SceneManager.LoadScene(cloudAccount.accountScene);yield return null;account.gameObject.SetActive(true);
     }
@@ -65,23 +64,23 @@ public static class terminalVisualChecks
         SceneManager.LoadScene("researchConsent");yield return null;yield return null;
         var account=UnityEngine.Object.FindFirstObjectByType<accountUi>();
         var ui=UnityEngine.Object.FindFirstObjectByType<researchConsentUi>();ui.showAdult();
-        if(ui.adult.agreement.isOn || ui.child.agreement.isOn || ui.parent.agreement.isOn)throw new Exception("Consent began checked");
+        if(ui.adult.agreement.isOn || ui.parent.agreement.isOn)throw new Exception("Consent began checked");
         var keyboard=UnityEngine.InputSystem.Keyboard.current;
         UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,new UnityEngine.InputSystem.LowLevel.KeyboardState());yield return null;
         UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,new UnityEngine.InputSystem.LowLevel.KeyboardState(UnityEngine.InputSystem.Key.Tab));yield return null;yield return null;
         var selected=UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject;
-        if(selected==null || selected.GetComponent<TMP_InputField>()==null)throw new Exception("Consent Tab did not reach the name field");
+        if(selected==null || selected.GetComponent<UnityEngine.UI.Toggle>()==null)throw new Exception("Consent Tab did not reach the reminder choice");
         yield return new WaitForSecondsRealtime(.2f);
         if(ui.adult.scroll.verticalNormalizedPosition>=.99f)throw new Exception("Focus did not scroll the long consent document");
         capture("consent-keyboard-focus-1280");
         UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,new UnityEngine.InputSystem.LowLevel.KeyboardState());yield return null;
         UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,new UnityEngine.InputSystem.LowLevel.KeyboardState(UnityEngine.InputSystem.Key.Tab));yield return null;yield return null;
-        if(UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject!=ui.adult.agreement.gameObject)throw new Exception("Consent Tab order is incorrect");
+        if(UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject!=ui.adult.followUpNo.gameObject)throw new Exception("Consent Tab order is incorrect");
         UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,new UnityEngine.InputSystem.LowLevel.KeyboardState());yield return null;
         // This scene retains StandaloneInputModule. Input System injection cannot drive its legacy Submit axis.
         // Exercise the submit binding here; native Enter is separately verified in the Editor.
         UnityEngine.EventSystems.ExecuteEvents.Execute(ui.adult.agreement.gameObject,new UnityEngine.EventSystems.BaseEventData(UnityEngine.EventSystems.EventSystem.current),UnityEngine.EventSystems.ExecuteEvents.submitHandler);yield return null;yield return null;
-        if(!ui.adult.agreement.isOn || !ui.adult.continueButton.interactable)throw new Exception("Consent keyboard agreement binding failed");
+        if(!ui.adult.agreement.isOn || ui.adult.continueButton.interactable)throw new Exception("Consent keyboard agreement binding failed");
         ui.adult.agreement.isOn=false;
         if(ui.adult.continueButton.interactable)throw new Exception("Consent gate failed after unchecking");
         UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,new UnityEngine.InputSystem.LowLevel.KeyboardState());

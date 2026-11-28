@@ -31,11 +31,15 @@ public sealed class heldFireState
     private bool needsRelease = true;
     public void select(int value) { if(value >= 0 && value < 4) lane = value; }
     public void reset(bool clearLane) { needsRelease = true; if(clearLane) lane = -1; }
-    public bool tick(double now, float interval, bool fireHeld, bool laneHeld, bool blocked)
+    public bool eligible(bool fireHeld, bool laneHeld, bool blocked)
     {
         if(blocked) { needsRelease = true; return false; }
         if(!fireHeld) { needsRelease = false; return false; }
-        if(needsRelease || lane < 0 || !laneHeld || now < nextShotTime) return false;
+        return !needsRelease && lane >= 0 && laneHeld;
+    }
+    public bool tick(double now, float interval, bool fireHeld, bool laneHeld, bool blocked)
+    {
+        if(!eligible(fireHeld,laneHeld,blocked) || now < nextShotTime) return false;
         float safeInterval = float.IsNaN(interval) || float.IsInfinity(interval) ? .2f : Mathf.Max(minimumInterval,interval);
         nextShotTime = now + safeInterval;
         return true;
