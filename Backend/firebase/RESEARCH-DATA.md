@@ -44,8 +44,8 @@ data for both consenting and declining players. Detailed trial/note uploads
 remain consent-gated, and tutorial actions still do not upload research data.
 
 The matching backward-compatible Firestore rules were deployed on November 24,
-2026. The updated Unity client is local; the hosted player has not been rebuilt
-or replaced. Its older session format remains accepted.
+2026. The updated Unity client is included in the 0.2.0 preview. The permanent hosted
+player has not yet been replaced; its older session format remains accepted.
 
 ## Trials and conditions
 
@@ -208,12 +208,19 @@ database migration or rules deployment was made for this fix.
 The hierarchy supports a straightforward administrator-only JSON export plus
 flat sessions/trials/tones CSV files, but that exporter is not implemented.
 Retain path IDs, null decisions, schema and audio-profile identifiers, and keep
-identifying consent fields separate. The current constant gameVersion remains
-0.1.0 across releases; meaningful release identification is also needed before
-pooling study data. Browser/device labels are not explicitly recorded.
+identifying consent fields separate. That audit identified the old constant gameVersion as a limitation. The 0.2.0
+preview now records `Application.version`; older 0.1.0 records still require
+release/date context before pooling study data. Browser/device labels are not explicitly recorded.
 
 The live project still has billing disabled and default automatic indexes.
 Capacity estimates must include index storage, not only JSON payload size, and
 count each note as a document write. Daily operation limits reset; accumulated
 storage does not. Review unnecessary indexes before scaling collection. No
 index configuration or research fields were changed in this audit.
+
+## Public example
+
+[The synthetic example](../../docs/examples/README.md) demonstrates path-based joins,
+null decisions, and incomplete markers without exposing participant data. It is not
+an implemented administrator export or evidence of a study result. See also the
+[current verification record](../../docs/TESTING.md).

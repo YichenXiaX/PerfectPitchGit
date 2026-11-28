@@ -1,0 +1,283 @@
+{
+  "synthetic": true,
+  "description": "Invented decoded documents for explaining joins and missing observations. Not a Firestore export, upload fixture, or research result.",
+  "documents": [
+    {
+      "path": "players/synthetic-player-001/sessions/00000000-0000-4000-8000-000000000001",
+      "fields": {
+        "schemaVersion": 2,
+        "gameVersion": "0.2.0",
+        "mode": "standard",
+        "consentReceiptId": "synthetic-consent-receipt",
+        "instructionGroup": "intuitive",
+        "instructionReminderInterval": 5,
+        "revision": 3,
+        "score": 242,
+        "highestLevel": 1,
+        "elapsedSeconds": 10,
+        "completed": false,
+        "startedAtUnixMs": 1795888800000,
+        "endedAtUnixMs": null,
+        "endReason": null,
+        "createdAt": "2026-11-28T18:00:00Z",
+        "updatedAt": "2026-11-28T18:00:00Z"
+      }
+    },
+    {
+      "path": "players/synthetic-player-001/sessions/00000000-0000-4000-8000-000000000001/trials/0",
+      "fields": {
+        "schemaVersion": 2,
+        "roundIndex": 0,
+        "correctQuadrant": 1,
+        "level": 0,
+        "state": "resolved",
+        "startedAtUnixMs": 1795888800000,
+        "octaveShift": 0,
+        "settings": {
+          "mode": "standard",
+          "controlLayout": "right",
+          "notesPerSequence": 100,
+          "consecutiveCorrectToAdvance": 1,
+          "allowedOctaveShifts": [
+            -2,
+            -1,
+            0,
+            1,
+            2
+          ],
+          "noteDuration": 0.59,
+          "pauseBetweenNotes": 0.07,
+          "predictionWindow": 6,
+          "cometSpawnDelay": 3,
+          "pauseBetweenRounds": 1.5,
+          "cometSpeed": 2,
+          "shotInterval": 0.2,
+          "backupWeapon": "chargingBeam-v1",
+          "fullChargeSeconds": 1,
+          "beamLength": 10.5
+        },
+        "firstDecision": {
+          "quadrant": 1,
+          "atMs": 980,
+          "mostRecentToneIndex": 1,
+          "activeToneIndex": 1
+        },
+        "secondDecision": null,
+        "cometSpawnedAtMs": null,
+        "resolvedAtMs": 980,
+        "predictionStatus": "correct",
+        "resolution": "Predicted",
+        "interruptionReason": null,
+        "wasPaused": false,
+        "lostFocus": false,
+        "settingsChanged": false,
+        "secondGuessRevised": false,
+        "audioLoudness": {
+          "profileId": "synthetic-profile-not-measured",
+          "model": "synthetic-example",
+          "playbackCalibration": "relative",
+          "pressurePaPerDigitalUnit": 0.2,
+          "noteDurationSeconds": 0.59,
+          "fadeDurationSeconds": 0.15,
+          "masterVolume": 0.8,
+          "plannedTargetPeakSones": 1
+        },
+        "noteCount": 2,
+        "savedAt": "2026-11-28T18:00:00Z"
+      }
+    },
+    {
+      "path": "players/synthetic-player-001/sessions/00000000-0000-4000-8000-000000000001/trials/0/notes/0",
+      "fields": {
+        "schemaVersion": 2,
+        "index": 0,
+        "clipName": "392.00",
+        "requestedFrequencyHz": 392.0,
+        "nominalPlaybackFrequencyHz": 392.0,
+        "pitchRatio": 1.0,
+        "playbackStartFrame": 0,
+        "playbackSampleRate": 48000,
+        "sourceVolume": 0.3,
+        "plannedPeakSones": 1,
+        "plannedDurationSeconds": 0.59,
+        "elapsedSecondsAtResult": 0.59,
+        "resultBeforePlannedEnd": false,
+        "startedAtMs": 0
+      }
+    },
+    {
+      "path": "players/synthetic-player-001/sessions/00000000-0000-4000-8000-000000000001/trials/0/notes/1",
+      "fields": {
+        "schemaVersion": 2,
+        "index": 1,
+        "clipName": "392.00",
+        "requestedFrequencyHz": 392.0,
+        "nominalPlaybackFrequencyHz": 392.0,
+        "pitchRatio": 1.0,
+        "playbackStartFrame": 0,
+        "playbackSampleRate": 48000,
+        "sourceVolume": 0.3,
+        "plannedPeakSones": 1,
+        "plannedDurationSeconds": 0.59,
+        "elapsedSecondsAtResult": 0.32,
+        "resultBeforePlannedEnd": true,
+        "startedAtMs": 660
+      }
+    },
+    {
+      "path": "players/synthetic-player-001/sessions/00000000-0000-4000-8000-000000000001/trials/1",
+      "fields": {
+        "schemaVersion": 2,
+        "roundIndex": 1,
+        "correctQuadrant": 1,
+        "level": 0,
+        "state": "resolved",
+        "startedAtUnixMs": 1795888805000,
+        "octaveShift": 0,
+        "settings": {
+          "mode": "standard",
+          "controlLayout": "right",
+          "notesPerSequence": 100,
+          "consecutiveCorrectToAdvance": 1,
+          "allowedOctaveShifts": [
+            -2,
+            -1,
+            0,
+            1,
+            2
+          ],
+          "noteDuration": 0.59,
+          "pauseBetweenNotes": 0.07,
+          "predictionWindow": 6,
+          "cometSpawnDelay": 3,
+          "pauseBetweenRounds": 1.5,
+          "cometSpeed": 2,
+          "shotInterval": 0.2,
+          "backupWeapon": "chargingBeam-v1",
+          "fullChargeSeconds": 1,
+          "beamLength": 10.5
+        },
+        "firstDecision": {
+          "quadrant": 0,
+          "atMs": 350,
+          "mostRecentToneIndex": 0,
+          "activeToneIndex": 0
+        },
+        "secondDecision": {
+          "quadrant": 1,
+          "atMs": 900,
+          "mostRecentToneIndex": 1,
+          "activeToneIndex": 1
+        },
+        "cometSpawnedAtMs": 3350,
+        "resolvedAtMs": 3600,
+        "predictionStatus": "wrong",
+        "resolution": "Destroyed",
+        "interruptionReason": null,
+        "wasPaused": false,
+        "lostFocus": false,
+        "settingsChanged": false,
+        "secondGuessRevised": false,
+        "audioLoudness": {
+          "profileId": "synthetic-profile-not-measured",
+          "model": "synthetic-example",
+          "playbackCalibration": "relative",
+          "pressurePaPerDigitalUnit": 0.2,
+          "noteDurationSeconds": 0.59,
+          "fadeDurationSeconds": 0.15,
+          "masterVolume": 0.8,
+          "plannedTargetPeakSones": 1
+        },
+        "noteCount": 2,
+        "savedAt": "2026-11-28T18:00:00Z"
+      }
+    },
+    {
+      "path": "players/synthetic-player-001/sessions/00000000-0000-4000-8000-000000000001/trials/1/notes/0",
+      "fields": {
+        "schemaVersion": 2,
+        "index": 0,
+        "clipName": "392.00",
+        "requestedFrequencyHz": 392.0,
+        "nominalPlaybackFrequencyHz": 392.0,
+        "pitchRatio": 1.0,
+        "playbackStartFrame": 0,
+        "playbackSampleRate": 48000,
+        "sourceVolume": 0.3,
+        "plannedPeakSones": 1,
+        "plannedDurationSeconds": 0.59,
+        "elapsedSecondsAtResult": 0.59,
+        "resultBeforePlannedEnd": false,
+        "startedAtMs": 0
+      }
+    },
+    {
+      "path": "players/synthetic-player-001/sessions/00000000-0000-4000-8000-000000000001/trials/1/notes/1",
+      "fields": {
+        "schemaVersion": 2,
+        "index": 1,
+        "clipName": "392.00",
+        "requestedFrequencyHz": 392.0,
+        "nominalPlaybackFrequencyHz": 392.0,
+        "pitchRatio": 1.0,
+        "playbackStartFrame": 0,
+        "playbackSampleRate": 48000,
+        "sourceVolume": 0.3,
+        "plannedPeakSones": 1,
+        "plannedDurationSeconds": 0.59,
+        "elapsedSecondsAtResult": 0.59,
+        "resultBeforePlannedEnd": false,
+        "startedAtMs": 660
+      }
+    },
+    {
+      "path": "players/synthetic-player-001/sessions/00000000-0000-4000-8000-000000000001/trials/2",
+      "fields": {
+        "schemaVersion": 2,
+        "roundIndex": 2,
+        "correctQuadrant": 1,
+        "level": 0,
+        "state": "started",
+        "startedAtUnixMs": 1795888810000,
+        "octaveShift": null,
+        "settings": {
+          "mode": "standard",
+          "controlLayout": "right",
+          "notesPerSequence": 100,
+          "consecutiveCorrectToAdvance": 1,
+          "allowedOctaveShifts": [
+            -2,
+            -1,
+            0,
+            1,
+            2
+          ],
+          "noteDuration": 0.59,
+          "pauseBetweenNotes": 0.07,
+          "predictionWindow": 6,
+          "cometSpawnDelay": 3,
+          "pauseBetweenRounds": 1.5,
+          "cometSpeed": 2,
+          "shotInterval": 0.2,
+          "backupWeapon": "chargingBeam-v1",
+          "fullChargeSeconds": 1,
+          "beamLength": 10.5
+        },
+        "firstDecision": null,
+        "secondDecision": null,
+        "cometSpawnedAtMs": null,
+        "resolvedAtMs": null,
+        "predictionStatus": "notAttempted",
+        "resolution": null,
+        "interruptionReason": null,
+        "wasPaused": false,
+        "lostFocus": false,
+        "settingsChanged": false,
+        "secondGuessRevised": false,
+        "audioLoudness": null,
+        "noteCount": 0,
+        "savedAt": "2026-11-28T18:00:00Z"
+      }
+    }
+  ]
+}
