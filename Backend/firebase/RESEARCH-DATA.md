@@ -44,8 +44,9 @@ data for both consenting and declining players. Detailed trial/note uploads
 remain consent-gated, and tutorial actions still do not upload research data.
 
 The matching backward-compatible Firestore rules were deployed on November 24,
-2026. The updated Unity client is included in the 0.2.0 preview. The permanent hosted
-player has not yet been replaced; its older session format remains accepted.
+2026. The updated Unity client is included in 0.2.0, promoted unchanged from the
+tested preview to the permanent hosted game on November 30. Older session formats
+remain accepted; existing records are not rewritten.
 
 ## Trials and conditions
 

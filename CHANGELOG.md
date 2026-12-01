@@ -2,7 +2,15 @@
 
 Versions identify game builds; dated entries distinguish repository work and deployment. A Git commit does not automatically update Firebase Hosting.
 
-## Unreleased repository presentation — November 28, 2026
+## 0.2.0 — live, November 30, 2026
+
+- Promoted the exact tested 0.2.0 preview to [the live game](https://comet-catcher.web.app/), including its fixed 16:9 layout and footer outside the game area.
+- The project owner confirmed the final layout, unobscured health bar, and fullscreen in Firefox before promotion.
+- Live and preview reference Hosting version `c97baa45b00957c9`; HTML, stylesheet, and loader hashes match. No rebuild, game-source changes, Firebase rules changes, or player-data changes were made during promotion.
+
+Dates use America/Chicago; the Hosting release timestamp is December 1, 2026 at 03:39:39 UTC. See [verification scope](docs/TESTING.md).
+
+## Repository presentation — November 28, 2026
 
 - Added a project overview, real browser screenshots, a short silent gameplay video, architecture/source map, setup guide, verification record, and audio-debugging case study.
 - Added a synthetic research example and a small offline summary command.
@@ -19,7 +27,7 @@ Versions identify game builds; dated entries distinguish repository work and dep
 - Fixed Firefox decoded-duration validation without changing calibration.
 - Follow-up browser wrapper: fixed 16:9 content, footer outside the game area, and container fullscreen handling; compiled game files unchanged.
 
-This preview has not been promoted to the permanent hosted game. See [test scope](docs/TESTING.md).
+This preview was promoted unchanged to the permanent hosted game on November 30. See [test scope](docs/TESTING.md).
 
 ## Earlier hosted release — November 14, 2026
 
@@ -28,11 +36,10 @@ This preview has not been promoted to the permanent hosted game. See [test scope
 - Consent-gated session/trial/note storage with retry-safe IDs and local pending-save persistence.
 - Browser-specific loudness profile, generated tone clouds for WebGL, and quieter sound effects.
 
-The live Hosting version recorded at promotion was `f79cec3fcc8df2e3`. Older builds reported `0.1.0`; do not infer exact historical behavior from that version string alone.
+This release's Hosting version was `f79cec3fcc8df2e3`, superseded by 0.2.0 on November 30. Older builds reported `0.1.0`; do not infer exact historical behavior from that version string alone.
 
 ## Planned
 
-- Final preview review and deliberate promotion to the live site.
 - Administrator-only research export with separate identifying consent data.
 - Asset attribution/license inventory.
 - Agreed Aura/milestone/leaderboard changes.

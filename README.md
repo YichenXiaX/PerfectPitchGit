@@ -6,6 +6,8 @@ Players listen to piano sequences, predict which sector a comet will appear in, 
 
 [Play the hosted game](https://comet-catcher.web.app/) · [Run locally](docs/GETTING_STARTED.md) · [Architecture](docs/ARCHITECTURE.md) · [Research data](Backend/firebase/RESEARCH-DATA.md) · [Test evidence](docs/TESTING.md)
 
+**0.2.0 is live as of November 30, 2026.** The tested preview was promoted unchanged to Firebase Hosting. See the [release notes](CHANGELOG.md).
+
 ![Comet Catcher's account entry screen with the HELIOS carrier](docs/media/account-entry.png)
 
 ## Project at a glance
@@ -22,7 +24,7 @@ Players listen to piano sequences, predict which sector a comet will appear in, 
 
 **Ethan Xia — game development and research software.** Develops and maintains the Unity/C# game, browser audio integration, Firebase accounts and saves, and session/trial/tone instrumentation. Research requirements are developed with PI Shannon Heald and the study team. See [credits and asset attribution](CREDITS.md).
 
-- **Playable software:** a hosted WebGL game with verified accounts, interactive training, and saved progress; the newer 0.2.0 source is a separate preview.
+- **Playable software:** version 0.2.0 is live, with verified accounts, interactive training, saved progress, and a fixed 16:9 browser layout.
 - **Tested data boundaries:** 31 local Auth/Firestore emulator tests passed on November 28, covering ownership, consent, validation, and retry behavior. See [test scope and browser evidence](docs/TESTING.md).
 - **Research tooling:** persistent instruction assignment and documented trial/tone records, with a [synthetic example and runnable analysis](docs/examples/README.md). Participant outcomes have not been established; an administrator exporter remains planned.
 
@@ -64,11 +66,11 @@ Use a desktop keyboard and headphones. Right-hand sector keys are `P`, `[`, `]`,
 
 ## Current status
 
-The source is **0.2.0**. The permanent hosted link serves the November 14 release; newer instruction-group, level-cap, Firefox audio, and 16:9 wrapper changes have been tested on a separate preview and have **not yet been promoted to the live game**. GitHub commits do not deploy Firebase automatically.
+Version **0.2.0** is live at the permanent hosted link. On November 30, the exact tested preview was promoted after the project owner confirmed the layout, health bar, and fullscreen in Firefox. It includes persistent instruction groups, the Level 4 cap, timeout scoring, Firefox audio validation, and the 16:9 wrapper. GitHub commits do not deploy Firebase automatically.
 
 Chrome and Firefox tutorial/gameplay checks are documented; Safari remains unverified. Research measurements describe software requests and modeled digital audio, not measured sound at the listener's ear. No learning-effect or participant-scale claim is made here.
 
-Next work includes an administrator research exporter, final preview review, and agreed scoring/leaderboard changes. An in-person time limit is deferred. These are roadmap items, not shipped features.
+Next work includes an administrator research exporter and agreed scoring/leaderboard changes. An in-person time limit is deferred. These are roadmap items, not shipped features.
 
 ## Run the backend checks
 

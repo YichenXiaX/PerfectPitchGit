@@ -2,6 +2,12 @@
 
 This page distinguishes repeatable automated checks from historical browser and human checks. A passing rules suite does not establish that a Unity build renders or sounds correct.
 
+## Live promotion — November 30, 2026
+
+The project owner confirmed that the final 0.2.0 preview's layout, health bar, and fullscreen worked in Firefox. This was a manual playtest, not an automated browser pass. The exact preview was then promoted to [the live game](https://comet-catcher.web.app/) without rebuilding.
+
+After promotion, live and preview both referenced finalized Hosting version `c97baa45b00957c9` (19 files). The live HTML, stylesheet, and loader hashes matched the preview and the pre-promotion checks. This verifies the promoted build's identity; it does not claim a new end-to-end gameplay test after promotion. Game source, Firebase rules, and player data were unchanged.
+
 ## Repeated for the repository presentation — November 28, 2026
 
 `npm ci` and `npm test` completed with Node.js 24 and Java 21: **31 tests passed, 0 failed**. The suite used the local Auth/Firestore emulators and verified end-user requests. It covers ownership, verification, both consent forms, required fields, atomic/case-insensitive username claims, persistent instruction assignment, declined-player progress, research exclusion, immutable trial/note results, retries, and level/version boundaries.
@@ -14,7 +20,7 @@ A selected-pattern scan of tracked/nonignored files found no private-key blocks,
 
 **0.2.0 Chrome preview, November 25:** UI-driven checks exercised username/consent entry, the complete tutorial, both control layouts, instruction assignment/reminders, charging-beam choices, the Level 4 cap, timeout scoring, and returning-login progress. Readback found 21 consenting research trials and 72 note records across the test runs, with no duplicate IDs or missing notes. Declined runs saved summaries without research; tutorial practice produced no normal sessions. Temporary cloud fixtures were removed afterward.
 
-**Firefox:** the project owner reported tutorial and gameplay audio working after the isolated audio fix, then reported the 0.2.0 preview working. This is a manual report, not an automated Firefox pass. The later 16:9 wrapper has not yet received the same Firefox retest.
+**Firefox:** the project owner reported tutorial and gameplay audio working after the isolated audio fix, then reported the 0.2.0 preview working. The final 16:9 layout, health bar, and fullscreen were confirmed on November 30 as recorded above. These are manual reports, not automated Firefox passes.
 
 **16:9 wrapper, November 25:** eight window/fullscreen layout cases and a hosted Chrome gameplay check passed. The four compiled game assets were unchanged. Audio observation counted 88 decoded clips with zero decode errors. The footer was outside the canvas and the hull bar remained visible.
 
@@ -23,7 +29,6 @@ A selected-pattern scan of tracked/nonignored files found no private-key blocks,
 ## Remaining checks and known limits
 
 - Safari compatibility is not established. Chrome and Firefox are the tested desktop paths.
-- Repeat the final wrapper/fullscreen check in Firefox before promoting the preview.
 - Client-side request times are not measured acoustic onset or laboratory synchronization markers.
 - Modeled loudness matching does not guarantee equal perceived loudness across listeners or headphones.
 - Scores and trial events are client reported; database rules do not constitute anti-cheat.

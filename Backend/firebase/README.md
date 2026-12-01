@@ -6,7 +6,7 @@ Authentication, Cloud Firestore, and static Hosting support the Unity client. Th
 
 The configured project is `comet-catcher`; Firestore uses its default Native database in Iowa (`us-central1`). Email/password sign-in is enabled. The repository's client configuration contains only public connection values.
 
-The permanent site was published on November 14. Source version 0.2.0 includes later changes tested on a separate preview and not yet promoted. See [release history](../../CHANGELOG.md) and [verification scope](../../docs/TESTING.md). Historical migration and deployment notes are [archived](../../docs/history/backend-notes-through-nov24.md).
+The permanent site serves version 0.2.0 as of November 30, 2026. The exact tested preview was promoted without rebuilding or changing Firebase rules or player data. See [release history](../../CHANGELOG.md) and [verification scope](../../docs/TESTING.md). Historical migration and deployment notes are [archived](../../docs/history/backend-notes-through-nov24.md).
 
 ## Records and access
 

@@ -10,4 +10,4 @@ The game uses Firebase Authentication, Cloud Firestore, and Firebase Hosting. It
 
 Verified accounts save progress whether they accept or decline research participation. Detailed normal-game trial/note writes require current accepted consent. Tutorial practice is excluded. Stable IDs and conditional commits protect against duplicate retries.
 
-The source is 0.2.0; the permanent site serves the November 14 release while newer changes remain on a preview. [Release history](../CHANGELOG.md) distinguishes code from deployment. Historical migration/release notes are [archived](../docs/history/backend-notes-through-nov24.md).
+Version 0.2.0 is live as of November 30, 2026; the exact tested preview was promoted without rebuilding or changing Firebase rules or player data. [Release history](../CHANGELOG.md) distinguishes code from deployment. Historical migration/release notes are [archived](../docs/history/backend-notes-through-nov24.md).
